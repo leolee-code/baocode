@@ -510,7 +510,6 @@ class _ChatScreenState extends State<ChatScreen>
     _session.addListener(_checkStarting);
     _planShown = _session.plan?.seq;
     _session.addListener(_followPlan);
-    _session.addListener(_welcomeToModels);
     _restoreAgents();
     ChatWidth.current.addListener(_widthChanged);
     ChatMinimap.enabled.addListener(_widthChanged);
@@ -538,7 +537,6 @@ class _ChatScreenState extends State<ChatScreen>
     _backMinimapRoom.dispose();
     _session.removeListener(_checkStarting);
     _session.removeListener(_followPlan);
-    _session.removeListener(_welcomeToModels);
     ChatWidth.current.removeListener(_widthChanged);
     ChatMinimap.enabled.removeListener(_widthChanged);
     _existence?.dispose();
@@ -578,16 +576,6 @@ class _ChatScreenState extends State<ChatScreen>
       if (!_shown || !(widget.followPlan?.call() ?? true)) return;
       _openFile(FileOpenRequest(plan.path, plan: true));
     }
-  }
-
-  /// No model to run on, the first time for the app: what setting one up
-  /// is, by itself; after that, from the banner and the model's pill.
-  void _welcomeToModels() {
-    if (!_session.health.noModel || ModelWelcome.welcomed) return;
-    ModelWelcome.welcomed = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(showModelWelcome(context));
-    });
   }
 
   // --- Keys ------------------------------------------------------------------
