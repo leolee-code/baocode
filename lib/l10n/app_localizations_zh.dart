@@ -13830,4 +13830,22 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get commandLineCustomPathDescription =>
       '运行命令的程序：bash.exe、cmd.exe、powershell.exe 或 pwsh.exe。';
+
+  @override
+  String get tailStart => '实时追踪(tail -f)';
+
+  @override
+  String get tailStop => '停止实时追踪(tail -f)';
+
+  @override
+  String get tailSaveFirst => '请先保存更改后再开启实时追踪';
+
+  @override
+  String get tailResume => '滚动到底部并继续追踪';
+
+  @override
+  String get cmdToggleTail => '切换实时追踪(tail -f)';
+
+  @override
+  String get tailReadOnlyHint => '实时追踪(tail -f)中为只读，关闭追踪后可编辑';
 }

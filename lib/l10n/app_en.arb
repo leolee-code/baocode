@@ -9222,5 +9222,29 @@
   "commandLineShellFallback": "{shell} is not ready yet: commands run in {path} meanwhile.",
   "@commandLineShellFallback": {"placeholders": {"shell": {"type": "String"}, "path": {"type": "String"}}},
   "commandLineCustomPath": "Custom shell",
-  "commandLineCustomPathDescription": "The program to run commands with: a bash.exe, cmd.exe, powershell.exe or pwsh.exe."
+  "commandLineCustomPathDescription": "The program to run commands with: a bash.exe, cmd.exe, powershell.exe or pwsh.exe.",
+  "tailStart": "Tail File (Follow Changes)",
+  "@tailStart": {
+    "description": "Tooltip for the eye icon button that starts Notepad++-style tailing on the active file."
+  },
+  "tailStop": "Stop Tailing",
+  "@tailStop": {
+    "description": "Tooltip for the eye icon button when tailing is active."
+  },
+  "tailSaveFirst": "Save changes to start tailing",
+  "@tailSaveFirst": {
+    "description": "Tooltip for the disabled tail button when the file has unsaved changes."
+  },
+  "tailResume": "Scroll to Bottom & Resume Tail",
+  "@tailResume": {
+    "description": "Tooltip for the floating button shown when tailing is paused by scrolling up."
+  },
+  "cmdToggleTail": "Toggle Tail (Follow File)",
+  "@cmdToggleTail": {
+    "description": "Command palette title for toggling tail mode on the active file."
+  },
+  "tailReadOnlyHint": "Read-only while tailing (tail -f). Stop tailing to edit.",
+  "@tailReadOnlyHint": {
+    "description": "Inline tooltip shown at the caret when trying to edit a file while tail mode is active."
+  }
 }

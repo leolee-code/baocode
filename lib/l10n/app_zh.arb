@@ -3943,5 +3943,11 @@
   "commandLineShellInUse": "正在使用：{path}",
   "commandLineShellFallback": "{shell} 还不能用，命令暂时用 {path} 运行。",
   "commandLineCustomPath": "自定义 Shell",
-  "commandLineCustomPathDescription": "运行命令的程序：bash.exe、cmd.exe、powershell.exe 或 pwsh.exe。"
+  "commandLineCustomPathDescription": "运行命令的程序：bash.exe、cmd.exe、powershell.exe 或 pwsh.exe。",
+  "tailStart": "实时追踪(tail -f)",
+  "tailStop": "停止实时追踪(tail -f)",
+  "tailSaveFirst": "请先保存更改后再开启实时追踪",
+  "tailResume": "滚动到底部并继续追踪",
+  "cmdToggleTail": "切换实时追踪(tail -f)",
+  "tailReadOnlyHint": "实时追踪(tail -f)中为只读，关闭追踪后可编辑"
 }
