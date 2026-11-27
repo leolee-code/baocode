@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:bao_remote/client.dart' show SshCore;
+
 import '../../chat/chat_models.dart' show ImageAttachment;
 import '../../models/model_providers.dart';
 import '../../models/model_runtime.dart';
@@ -53,8 +55,11 @@ Future<String> askClaudeHaiku(
 }) async {
   final host = location == null ? null : RemoteLocation.hostOf(location);
   final providers = ModelProviders.current;
+  final builtinAvailable = host != null
+      ? remoteCoreOf(host) != SshCore.builtin
+      : providers.builtinAvailable;
   var custom = providers.resolve(model);
-  if (custom == null && !providers.builtinAvailable) {
+  if (custom == null && !builtinAvailable) {
     custom = providers.resolve(providers.firstModel);
     if (custom == null) throw const ClaudeHaikuException(ClaudeCore.noModel);
     exact = false;
