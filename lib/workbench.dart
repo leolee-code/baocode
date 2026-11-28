@@ -58,6 +58,8 @@ import 'ide/file_service.dart'
         IdeHostFiles,
         ideIsImagePath,
         fileByteSize,
+        fileStamp,
+        isLocalFileService,
         localizedFileError,
         readBytesThrough,
         readFileBytes;
@@ -4402,14 +4404,27 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       readBytes: _projectByteReaders[thread.project.path] ??= (path) =>
           readBytesThrough(files, path),
       sizeOf: (path) async => await byteSizeThrough(files, path) ?? 0,
+      fileStamp: isLocalFileService(files) ? fileStamp : null,
       paths: paths,
       roots: () =>
           _workspace.multiRootAt(thread.project.path)?.folders ?? const [],
+      shownRoots: () => _shownImageRoots(thread.project.path, paths),
       home: () => ProjectHost.of(thread.project.path).home,
       existsHere: _existsHere,
       openOnHost: (host, path, range) =>
           unawaited(_openOnHost(thread, embedded, host, path, range)),
     );
+  }
+
+  /// Managed folders on [location]'s host whose images may render inline in
+  /// chat messages even when created by a shell command rather than a tracked
+  /// file tool: BaoCode's `images/` directory.
+  static List<String> _shownImageRoots(String location, p.Context paths) {
+    final host = ProjectHost.of(location);
+    if (host is LocalHost) return [DataDirectory.current.imagesDir];
+    final dataDir = host.dataDir;
+    if (dataDir == null || dataDir.isEmpty) return const [];
+    return [paths.join(dataDir, 'images')];
   }
 
   /// Whether a file of this machine's is at [path].
