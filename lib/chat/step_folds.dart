@@ -336,7 +336,7 @@ bool _isDivider(ChatItem item) => switch (item) {
 /// image model made, which are what the user asked for; questions the user
 /// answered, and what they said.
 bool standsOutOfWork(ChatItem item) => switch (item) {
-  KernelSwitchItem() => true,
+  KernelSwitchItem() || NoticeItem(kind: NoticeKind.compaction) => true,
   ToolCallItem(kind: ToolKind.image, :final status, :final images) =>
     status == ToolStatus.succeeded && images.isNotEmpty,
   ToolCallItem(kind: ToolKind.question, :final status) =>
