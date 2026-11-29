@@ -115,7 +115,7 @@
 
 | 包 | 怎么来的 | 实际做什么 | 联网情况 |
 | --- | --- | --- | --- |
-| `image` 4.13.1 | 应用直接依赖 | 纯 Dart 的图片编解码库，这里只用 `encodeJpg` | `lib/` 里没有 `HttpClient`、`Socket` 等联网 API，没有 `hook/`（构建时不下载东西）。出现的网址都在注释里 |
+| `image` 4.13.1 | 应用直接依赖；合并上游 #1271 后内置核心 `bao_agent` 也直接依赖 | 纯 Dart 的图片编解码库。应用里只用 `encodeJpg`；内置核心用它解码、缩放 agent 读到的图片，再编码成 PNG 或 JPEG（见下文“合并上游到 #1405”一节） | `lib/` 里没有 `HttpClient`、`Socket` 等联网 API，没有 `hook/`（构建时不下载东西）。出现的网址都在注释里 |
 | `archive` 4.7.1 | `image` 的依赖 | 纯 Dart 的 zip/gzip/tar 等压缩库，`image` 用它处理 PNG 的 deflate | `lib/` 里的 `HttpClient` 只出现在文档注释的示例里，没有 `hook/` |
 | `posix` 6.5.4 | `archive` 的依赖 | 用 FFI 调本机 libc（macOS 是 `/usr/lib/libSystem.dylib`），`archive` 解压文件时设置文件权限才用。JPEG 编码路径用不到它，库是按需加载的 | 不联网，没有 `hook/`；`Socket` 只出现在判断文件类型的 `isSocket` 里 |
 
@@ -123,15 +123,20 @@
 
 ## 合并上游到 #1405 时加进白名单的条目
 
-分支 `merge/upstream-2026-11-29` 从上游（截至 #1405，2026-11-29）移植了 52 个不联网、不碰已删模块的提交，外加 #1390 和 #1265 里内核上下文窗口的三行改动（#1265 的其余部分是 Antigravity 和侧栏，未移植），没有新增依赖、域名或原生联网代码。`test/policy` 只报出下面一条，它**不连本机以外的地方**，经人工评审后已加进 `test/policy/egress_policy_test.dart` 的白名单：
+分支 `merge/upstream-2026-11-29` 从上游（截至 #1405，2026-11-29）移植了 52 个不碰已删模块的提交，外加 #1390 和 #1265 里内核上下文窗口的三行改动（#1265 的其余部分是 Antigravity 和侧栏，未移植）。没有新增外联对象、白名单外的依赖、代码里的域名或原生联网代码。`test/policy` 只报出下面一条，它**直接连接的只有本机的回环地址**，经人工评审后已加进 `test/policy/egress_policy_test.dart` 的白名单：
 
 | 条目 | 来自 | 实际做什么 | 连到哪里 |
 | --- | --- | --- | --- |
-| 联网文件 `lib/customize/plugin_slot_http_io.dart` | 上游 #1367（输入框上方的插件按钮） | 已启用的 Claude Code 插件可以在 `plugin.json` 的 `ui.slots` 里声明输入框上方的按钮或开关，动作是写插件自己的配置文件，或者发一个 HTTP 请求。HTTP 请求只在用户点按钮时发出；地址只能是 `localhost`、`127.0.0.1`、`::1`（`lib/customize/plugin_ui_slots.dart` 的 `isLoopbackHttpUri`，解析时和发送前各查一次）；不走代理（`findProxy` 是 `DIRECT`），不跟随重定向，5 秒超时，请求头不能改 `Host`。写文件只能写在 Claude 配置目录内，`settings.json`、`hooks`、`plugins`、凭据等核心文件不能写，并且会解析符号链接，防止通过链接写到别处。 | 本机上由插件指定的服务，不出本机 |
+| 联网文件 `lib/customize/plugin_slot_http_io.dart` | 上游 #1367（输入框上方的插件按钮） | 已启用的 Claude Code 插件可以在 `plugin.json` 的 `ui.slots` 里声明输入框上方的按钮或开关，动作是写插件自己的配置文件，或者发一个 HTTP 请求。HTTP 请求只在用户点按钮时发出；地址只能是 `localhost`、`127.0.0.1`、`::1`（`lib/customize/plugin_ui_slots.dart` 的 `isLoopbackHttpUri`，解析时和发送前各查一次）；不走代理（`findProxy` 是 `DIRECT`），不跟随重定向，连接、发送、等响应、读完响应各 5 秒超时，请求头不能改 `Host`，请求体是 `plugin.json` 里写死的字符串，不带用户数据。写文件只能写在 Claude 配置目录内，`settings.json`、`hooks`、`plugins`、凭据等核心文件不能写，并且会解析符号链接，防止通过链接写到别处。 | 本机上由插件指定的端口。直接连接只限回环地址；但本机监听的服务可能再转出去：本机的代理或开发服务器，以及本应用的 SSH 端口转发（`lib/remote/port_forwards.dart` 会把远程终端里出现的端口自动转发到本机同号端口，这时 `localhost` 上的请求会到用户的 SSH 主机） |
 
 它也已列进上面“目前允许的全部外联”表。
 
-同一批里还有几项测试查不到、靠人看过的改动：上游 #1315 在推送因远端有新提交被拒时，提示用户先拉再推，`git pull` 只在用户确认后执行，连的仍是仓库原来的远端；几个 SSH 跳板机和 OTP 的修复仍然通过系统的 `ssh` 连用户配置的主机。
+同一批里还有几项测试查不到、靠人看过的改动，都不新增外联对象：
+
+- 上游 #1315：推送因远端有新提交被拒时，提示用户先拉再推。`git pull` 只在用户确认后执行，连的仍是仓库原来的远端。
+- SSH 跳板机和 OTP 的几个修复仍然通过系统的 `ssh` 连用户配置的主机。其中到跳板机的连接现在复用（`packages/bao_remote/lib/src/client/ssh_servers.dart` 写入 `ControlMaster auto`、`ControlPersist 30m`），在后台最多保留 30 分钟；退出应用时关掉（`lib/remote/ssh_host.dart`），应用崩溃时会留下来直到超时。
+- 上游 #1292：会话里有 agent 用 CronCreate 或 ScheduleWakeup 排好的任务时，会话不显示也不释放 Claude Code 进程，任务到点后会继续调用模型上游，无人值守。连的仍是用户配置的上游。
+- 上游 #1271：内置核心（`packages/bao_agent`）直接依赖 `image`，`packages/bao_agent/lib/src/tools/image_fit.dart` 用它把 agent 读到的图片解码、缩放，再编码成 PNG 或 JPEG。`pubspec.lock` 没变，`image` 原来就在白名单里，不联网。
 
 ## 随包携带的 BaoCode Bash
 
