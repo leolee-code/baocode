@@ -1653,9 +1653,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle();
-    // Its own window is 200K: no more to pick, nor to show.
-    expect(picker('Sonnet 5 · Low'), findsOneWidget);
-    expect(session.context?.window, 200000);
+    // Each of Claude Code's own models holds 1M (#1270): the context in
+    // effect goes with it, in the label and in the window.
+    expect(picker('Sonnet 5 · 1M · Low'), findsOneWidget);
+    expect(session.context?.window, 1000000);
   });
 
   testWidgets('a model\'s settings open to the left when the right has no '
