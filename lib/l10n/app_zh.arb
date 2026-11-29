@@ -1663,7 +1663,7 @@
   "gitCommitMessagePromptSettingDescription": "自动生成提交信息时遵循的自定义规则。留空则使用内置规则。（git.commitMessagePrompt）",
   "gitCommitMessagePromptPlaceholder": "例如：使用中文、Conventional Commits 格式，以图标开头（✨ feat:、🐛 fix:），不超过 100 字。",
   "gitCommitMessagePromptReset": "重置",
-  "settingsGeneralKeywords": "git 提交信息 提示词 规则 署名 窗口 排除 ide claude commit message prompt",
+  "settingsGeneralKeywords": "git 提交信息 提示词 规则 署名 窗口 排除 折叠 文件夹 目录 ide claude commit message prompt compact folders",
   "claudePathSetting": "路径",
   "claudePathSettingDescription": "留空则自动用本机最新版本的 Claude Code，没有时自动下载。填入路径则固定用那一份，比如你自己编译的版本。（claudeCode.path）",
   "claudePathSettingHint": "自动",
@@ -4027,5 +4027,7 @@
   "remoteStatusInstallingAgyUnsized": "{kind}: {host}（正在安装 Antigravity CLI...）",
   "remoteInstallingAgy": "正在 {host} 上安装 Antigravity CLI…",
   "remoteInstallingAgyProgress": "正在 {host} 上安装 Antigravity CLI… {percent}%",
-  "remoteUploadingAgy": "正在把 Antigravity CLI 传到 {host}… {percent}%"
+  "remoteUploadingAgy": "正在把 Antigravity CLI 传到 {host}… {percent}%",
+  "explorerCompactFoldersSetting": "折叠单子文件夹",
+  "explorerCompactFoldersSettingDescription": "以紧凑形式显示文件夹，将仅包含单个子文件夹的层级合并为一行（例如 java/com/example）。（explorer.compactFolders）"
 }

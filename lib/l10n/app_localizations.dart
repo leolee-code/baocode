@@ -10086,7 +10086,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGeneralKeywords.
   ///
   /// In en, this message translates to:
-  /// **'git commit message prompt rules attribution window ide claude'**
+  /// **'git commit message prompt rules attribution window ide claude compact folders explorer'**
   String get settingsGeneralKeywords;
 
   /// No description provided for @claudePathSetting.
@@ -24222,6 +24222,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sending Antigravity CLI to {host}… {percent}%'**
   String remoteUploadingAgy(String host, int percent);
+
+  /// No description provided for @explorerCompactFoldersSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact folders'**
+  String get explorerCompactFoldersSetting;
+
+  /// No description provided for @explorerCompactFoldersSettingDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Render folders in a compact form, combining single child folders into one row (e.g. java/com/example). (explorer.compactFolders)'**
+  String get explorerCompactFoldersSettingDescription;
 }
 
 class _AppLocalizationsDelegate
