@@ -1289,6 +1289,59 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
     await _providers.remove(_provider.id);
   }
 
+  /// The upstream's title, with duplicate and delete right beside it so they
+  /// are easy to find without opening Advanced.
+  Widget _header(BuildContext context) {
+    final l10n = context.l10n;
+    final provider = _provider;
+    final title = Text(
+      provider.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: SettingsText.title,
+    );
+    final actions = [
+      if (!_follows && provider.protocol != ProviderProtocol.agy)
+        IdeHover(
+          message: l10n.modelsDuplicateProviderDescription,
+          child: IdeButton(
+            label: l10n.modelsDuplicateProvider,
+            icon: Codicons.copy,
+            secondary: true,
+            onPressed: () => unawaited(_duplicate()),
+          ),
+        ),
+      IdeHover(
+        message: l10n.modelsDeleteDescription,
+        child: IdeButton(
+          label: l10n.modelsDelete,
+          icon: Codicons.trash,
+          secondary: true,
+          onPressed: () => unawaited(_delete()),
+        ),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth < SettingsRow.stackBelow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, runSpacing: 6, children: actions),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 12),
+                SettingsButtons(children: actions),
+              ],
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => MouseNavigation(
     // The mouse's back button: back to the models, as the arrow.
@@ -1331,7 +1384,7 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(provider.name, style: SettingsText.title),
+        _header(context),
         const SizedBox(height: 16),
         _connection(context),
         if (provider.protocol == ProviderProtocol.agy) ...[
@@ -2257,27 +2310,6 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
             ),
           ),
         ],
-      ),
-      if (!_follows)
-        SettingsRow(
-          label: l10n.modelsDuplicateProvider,
-          description: l10n.modelsDuplicateProviderDescription,
-          trailing: IdeButton(
-            label: l10n.modelsDuplicateProvider,
-            icon: Codicons.copy,
-            secondary: true,
-            onPressed: () => unawaited(_duplicate()),
-          ),
-        ),
-      SettingsRow(
-        label: l10n.modelsDelete,
-        description: l10n.modelsDeleteDescription,
-        trailing: IdeButton(
-          label: l10n.modelsDelete,
-          icon: Codicons.trash,
-          secondary: true,
-          onPressed: () => unawaited(_delete()),
-        ),
       ),
     ];
   }
