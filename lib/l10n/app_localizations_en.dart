@@ -12307,6 +12307,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String gitLogBranchCount(int count) {
+    return '$count branches';
+  }
+
+  @override
   String gitLogLinesOf(String file, int start, int end) {
     return '$file: lines $start–$end';
   }
@@ -12406,6 +12411,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gitBranchShowOnly => 'Show Only This in the Log';
+
+  @override
+  String get gitBranchAddToLog => 'Add to Log Filter';
+
+  @override
+  String get gitBranchRemoveFromLog => 'Remove from Log Filter';
 
   @override
   String get gitBranchDelete => 'Delete';
