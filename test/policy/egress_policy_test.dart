@@ -215,6 +215,9 @@ void main() {
       'lib/browser/browser_sources.dart',
       // An MCP server the user added, asked what it has.
       'lib/customize/mcp_probe_io.dart',
+      // An enabled plugin's button, clicked: a request to this machine only
+      // (localhost, 127.0.0.1, ::1), no proxy, no redirects (upstream #1367).
+      'lib/customize/plugin_slot_http_io.dart',
       // Open VSX, when the user browses themes.
       'lib/extensions/gallery/gallery_http.dart',
       // The user's GitHub and GitLab accounts (no other forge).
