@@ -37,6 +37,7 @@ import 'diagnostics/key_watch.dart';
 import 'extensions/theme_extensions.dart';
 import 'ide/editor_minimap_setting.dart';
 import 'ide/editor_word_wrap.dart';
+import 'ide/git/commit_message.dart' show CommitMessagePromptSetting;
 import 'ide/git/git_repository.dart';
 import 'ide/git/repository_scan.dart';
 import 'ide/language_mode.dart';
@@ -630,6 +631,11 @@ void followSettingsFiles(SettingsFiles files) {
   EditorWordWrap.follow(files.settings);
   // Whether the code editors show their minimap.
   EditorMinimap.follow(files.settings);
+  // settings.json's git.commitMessagePrompt: custom rules for Generate Commit
+  // Message, read each time a commit message is generated.
+  CommitMessagePromptSetting.current = () => CommitMessagePromptSetting.parse(
+    files.settings[CommitMessagePromptSetting.settingKey],
+  );
 }
 
 class BaoCodeApp extends StatefulWidget {
