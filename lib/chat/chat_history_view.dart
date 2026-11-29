@@ -2057,8 +2057,9 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   }
 
   /// A right click: a file link's menu on one; else what there is to do
-  /// with the selection (the bar's, and select all), the word under the
-  /// pointer selected when nothing is.
+  /// with the selection (the bar's, and select all) plus any extra actions
+  /// contributed by the block under the pointer ([ChatMenuActionsRegion]),
+  /// the word under the pointer selected when nothing is.
   void _openMenu(Offset at) {
     _hideBubble();
     if (fileLinkMenuAt(context, at) case final menu?) {
@@ -2079,6 +2080,7 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
     final selected = _selection.hasSelection;
     String? keys(LogicalKeyboardKey key) =>
         IdeKeybinding(key, primary: true).label();
+    final extras = chatMenuActionsAt(context, at);
     unawaited(
       showIdeMenu(
         context,
@@ -2109,6 +2111,7 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
               onSelected: _selection.selectAll,
             ),
           ],
+          ...extras,
         ]),
       ),
     );
