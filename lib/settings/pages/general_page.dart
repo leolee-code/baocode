@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../ide/explorer_excludes.dart';
 import '../../ide/git/commit_message.dart' show CommitMessagePromptSetting;
+import '../../ide/terminal/terminal_clipboard.dart'
+    show TerminalCopyOnSelection;
 import '../../ide/ide_button.dart';
 import '../../ide/ide_input.dart';
 import '../../ide/ide_menu.dart';
@@ -276,7 +278,7 @@ class GeneralSettingsPage extends StatelessWidget {
     final l10n = context.l10n;
     final settings = this.settings;
     return ListenableBuilder(
-      listenable: settings ?? Listenable.merge(const []),
+      listenable: Listenable.merge([?settings, TerminalCopyOnSelection.on]),
       builder: (context, _) {
         final current = CommitAttribution.parse(
           settings?[CommitAttribution.settingKey],
@@ -485,6 +487,23 @@ class GeneralSettingsPage extends StatelessWidget {
                         CommitMessagePromptSetting.settingKey,
                         CommitMessagePromptSetting.setting(value),
                       ),
+                    ),
+                    SettingsSwitchRow(
+                      label: l10n.terminalCopyOnSelectionSetting,
+                      description:
+                          l10n.terminalCopyOnSelectionSettingDescription,
+                      value: TerminalCopyOnSelection.on.value,
+                      onChanged: (on) {
+                        TerminalCopyOnSelection.on.value = on;
+                        if (settings != null) {
+                          _write(
+                            TerminalCopyOnSelection.settingKey,
+                            TerminalCopyOnSelection.setting(on),
+                          );
+                        } else {
+                          TerminalCopyOnSelection.set(on);
+                        }
+                      },
                     ),
                   ],
                 ),
