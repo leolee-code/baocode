@@ -9260,5 +9260,13 @@
   "tailReadOnlyHint": "Read-only while tailing (tail -f). Stop tailing to edit.",
   "@tailReadOnlyHint": {
     "description": "Inline tooltip shown at the caret when trying to edit a file while tail mode is active."
-  }
+  },
+  "remoteHostDialogTitle": "Open Remote Project",
+  "remoteHostDialogSubtitle": "Choose a saved server or add a new SSH connection",
+  "remoteFileHostDialogTitle": "Open Remote File",
+  "remoteFileHostDialogSubtitle": "Choose a host to browse its files",
+  "remoteHostSearchPlaceholder": "Filter hosts or enter user@host[:port]",
+  "remoteNoMatchingHosts": "No matching hosts",
+  "remoteDirectConnectSubtitle": "Connect directly via SSH",
+  "remoteClearSearch": "Clear"
 }
