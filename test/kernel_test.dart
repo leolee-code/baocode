@@ -9,6 +9,7 @@ import 'package:bao_remote/claude.dart'
     show ClaudeHistoryPage, ClaudeNotInstalled;
 import 'package:baocode/chat/chat_models.dart';
 import 'package:baocode/chat/compaction_text.dart';
+import 'package:baocode/chat/step_folds.dart';
 import 'package:baocode/l10n/app_localizations_zh.dart';
 import 'package:baocode/chat/widgets/agent_step.dart' show AgentStep;
 import 'package:baocode/models/model_provider.dart' show ModelProvider;
@@ -1452,6 +1453,394 @@ void main() {
         [for (final m in messages) (m.fromAgent, m.text)],
         [('Count entries', 'B is done.'), ('zz9', 'Hi')],
       );
+    });
+
+    test('teammate messages and queued notifications preserve prior summary '
+        'replies from folding (#709)', () {
+      // 1. Live streaming: end_turn summary followed by hidden teammate
+      // notification and a SendMessage follow-up turn.
+      final live = Transcript();
+      var liveSeq = 0;
+      final liveTx = ClaudeTranslator(
+        emit: live.apply,
+        nextSeq: () => ++liveSeq,
+      );
+      live.apply(TurnStarted(++liveSeq, 'u1'));
+      live.apply(
+        ItemUpserted(++liveSeq, 'u1', const UserMessageItem(text: 'Start')),
+      );
+      liveTx
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a-call1',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'msg-1',
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'Checking files.'},
+              {
+                'type': 'tool_use',
+                'id': 'tc1',
+                'name': 'Read',
+                'input': {'file_path': '/p/a.dart'},
+              },
+            ],
+          },
+        })
+        ..translate({
+          'type': 'user',
+          'parent_tool_use_id': null,
+          'message': {
+            'role': 'user',
+            'content': [
+              {'type': 'tool_result', 'tool_use_id': 'tc1', 'content': 'ok'},
+            ],
+          },
+        })
+        ..translate({
+          'type': 'stream_event',
+          'parent_tool_use_id': null,
+          'event': {
+            'type': 'message_start',
+            'message': {'id': 'msg-2', 'role': 'assistant', 'usage': {}},
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a-summary',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'msg-2',
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'Summary for the user.'},
+            ],
+          },
+        })
+        ..translate({
+          'type': 'stream_event',
+          'parent_tool_use_id': null,
+          'event': {
+            'type': 'message_delta',
+            'delta': {'stop_reason': 'end_turn'},
+            'usage': {},
+          },
+        })
+        ..translate({
+          'type': 'stream_event',
+          'parent_tool_use_id': null,
+          'event': {'type': 'message_stop'},
+        });
+      live.apply(
+        TurnEnded(++liveSeq, 'u1', worked: const Duration(seconds: 20)),
+      );
+      // Queued hidden teammate protocol notification triggers follow-up turn.
+      liveTx
+        ..translate({
+          'type': 'user',
+          'uuid': 'tm-idle',
+          'parent_tool_use_id': null,
+          'message': {
+            'role': 'user',
+            'content':
+                '<teammate-message teammate_id="researcher" color="blue">\n'
+                '{"type":"idle_notification","from":"researcher"}\n'
+                '</teammate-message>',
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a-reply-call',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'msg-3',
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'tool_use',
+                'id': 'tc2',
+                'name': 'SendMessage',
+                'input': {'to': 'researcher', 'message': 'Thanks!'},
+              },
+            ],
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a-follow',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'msg-4',
+            'role': 'assistant',
+            'stop_reason': 'end_turn',
+            'content': [
+              {'type': 'text', 'text': 'Replied to researcher.'},
+            ],
+          },
+        });
+      final liveItems = [for (var i = 0; i < live.length; i++) live.itemAt(i)];
+      // No raw JSON bubble for idle_notification.
+      expect(liveItems.whereType<UserMessageItem>().map((m) => m.text), [
+        'Start',
+      ]);
+      final summaryIdx = liveItems.indexWhere(
+        (item) =>
+            item is AssistantTextItem && item.text == 'Summary for the user.',
+      );
+      final commentaryIdx = liveItems.indexWhere(
+        (item) => item is AssistantTextItem && item.text == 'Checking files.',
+      );
+      expect(
+        (liveItems[commentaryIdx] as AssistantTextItem).finalReply,
+        isFalse,
+      );
+      expect((liveItems[summaryIdx] as AssistantTextItem).finalReply, isTrue);
+      final liveFolds = StepFolds.of(
+        liveItems.length,
+        (i) => liveItems[i],
+        live: false,
+      );
+      expect(liveFolds.workAt(commentaryIdx), isNotNull);
+      expect(liveFolds.workAt(summaryIdx), isNull);
+      expect(
+        liveFolds.rowAt(summaryIdx, liveItems[summaryIdx], (_) => false).item,
+        isTrue,
+      );
+
+      // 2. Non-protocol <teammate-message> renders as an AgentMessageCard
+      // (UserMessageItem with fromAgent) and marks prior summary finalReply.
+      final team = Transcript();
+      var teamSeq = 0;
+      final teamTx = ClaudeTranslator(
+        emit: team.apply,
+        nextSeq: () => ++teamSeq,
+      )..replaying = true;
+      teamTx
+        ..translate({
+          'type': 'user',
+          'uuid': 'p1',
+          'timestamp': '2026-11-29T10:00:00Z',
+          'parent_tool_use_id': null,
+          'message': {'role': 'user', 'content': 'Audit auth'},
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a1',
+          'timestamp': '2026-11-29T10:00:05Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm1',
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'tool_use',
+                'id': 'r1',
+                'name': 'Read',
+                'input': {'file_path': '/p/a.dart'},
+              },
+              {
+                'type': 'tool_use',
+                'id': 'r2',
+                'name': 'Read',
+                'input': {'file_path': '/p/b.dart'},
+              },
+            ],
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a2',
+          'timestamp': '2026-11-29T10:00:10Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm2',
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'Initial summary.'},
+            ],
+          },
+        })
+        ..translate({
+          'type': 'user',
+          'uuid': 'tm1',
+          'timestamp': '2026-11-29T10:00:12Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'role': 'user',
+            'content':
+                '<teammate-message teammate_id="researcher" color="blue" summary="Done">\n'
+                'Found 2 auth issues.\n'
+                '</teammate-message>',
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a3',
+          'timestamp': '2026-11-29T10:00:15Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm3',
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'tool_use',
+                'id': 's1',
+                'name': 'SendMessage',
+                'input': {'to': 'researcher', 'message': 'Fix both'},
+              },
+            ],
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a4',
+          'timestamp': '2026-11-29T10:00:18Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm4',
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'Asked researcher to fix both.'},
+            ],
+          },
+        })
+        ..endReplay();
+      final teamItems = [for (var i = 0; i < team.length; i++) team.itemAt(i)];
+      final agentCards = [
+        for (final item in teamItems)
+          if (item case UserMessageItem(fromAgent: final from?))
+            (from, item.text),
+      ];
+      expect(agentCards, [('researcher', 'Found 2 auth issues.')]);
+      final teamSummary = teamItems.whereType<AssistantTextItem>().first;
+      expect(teamSummary.text, 'Initial summary.');
+      expect(teamSummary.finalReply, isTrue);
+
+      // 3. Replayed <task-notification> (no UserMessageItem emitted) also
+      // preserves the earlier summary from being folded into turn work.
+      final replay = Transcript();
+      var replaySeq = 0;
+      final replayTx = ClaudeTranslator(
+        emit: replay.apply,
+        nextSeq: () => ++replaySeq,
+      )..replaying = true;
+      replayTx
+        ..translate({
+          'type': 'user',
+          'uuid': 'p1',
+          'timestamp': '2026-11-29T10:00:00Z',
+          'parent_tool_use_id': null,
+          'message': {'role': 'user', 'content': 'Run task'},
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a1',
+          'timestamp': '2026-11-29T10:00:05Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm1',
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'tool_use',
+                'id': 'r1',
+                'name': 'Read',
+                'input': {'file_path': '/p/a.dart'},
+              },
+              {
+                'type': 'tool_use',
+                'id': 'r2',
+                'name': 'Read',
+                'input': {'file_path': '/p/b.dart'},
+              },
+            ],
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a2',
+          'timestamp': '2026-11-29T10:00:10Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm2',
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'Earlier summary.'},
+            ],
+          },
+        })
+        ..translate({
+          'type': 'user',
+          'uuid': 'tn1',
+          'timestamp': '2026-11-29T10:00:12Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'role': 'user',
+            'content':
+                '<task-notification>\n<task-id>a1</task-id>\n'
+                '<status>completed</status>\n</task-notification>',
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a3',
+          'timestamp': '2026-11-29T10:00:15Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm3',
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'tool_use',
+                'id': 's1',
+                'name': 'SendMessage',
+                'input': {'to': 'a1', 'message': 'Continue'},
+              },
+            ],
+          },
+        })
+        ..translate({
+          'type': 'assistant',
+          'uuid': 'a4',
+          'timestamp': '2026-11-29T10:00:18Z',
+          'parent_tool_use_id': null,
+          'message': {
+            'id': 'm4',
+            'role': 'assistant',
+            'content': [
+              {'type': 'text', 'text': 'Follow-up done.'},
+            ],
+          },
+        })
+        ..endReplay();
+      final replayItems = [
+        for (var i = 0; i < replay.length; i++) replay.itemAt(i),
+      ];
+      final replaySummaryIdx = replayItems.indexWhere(
+        (item) => item is AssistantTextItem && item.text == 'Earlier summary.',
+      );
+      expect(
+        (replayItems[replaySummaryIdx] as AssistantTextItem).finalReply,
+        isTrue,
+      );
+      final replayFolds = StepFolds.of(
+        replayItems.length,
+        (i) => replayItems[i],
+        live: false,
+      );
+      expect(replayFolds.workAt(replaySummaryIdx), isNull);
+      expect(
+        replayFolds
+            .rowAt(
+              replaySummaryIdx,
+              replayItems[replaySummaryIdx],
+              (_) => false,
+            )
+            .item,
+        isTrue,
+      );
+
     });
 
     test("a Windows path's file shows by its name", () {
