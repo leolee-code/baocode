@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:bao_remote/client.dart';
@@ -59,7 +60,7 @@ class DirectoryServerBinaries implements RemoteServerBinaries {
   @override
   Future<List<int>?> read(String platform) async {
     final file = File(p.join(directory, fileName(platform)));
-    return file.existsSync() ? file.readAsBytes() : null;
+    return await file.exists() ? file.readAsBytes() : null;
   }
 }
 
@@ -131,12 +132,8 @@ class SourceServerBinaries implements RemoteServerBinaries {
     environment ??= await ClaudeEnvironment.of();
     final dart = _findDart(environment);
     if (dart == null) return null;
-    return SourceServerBinaries._(
-      root,
-      'dev-${_hashSources(root)}',
-      dart,
-      environment,
-    );
+    final hash = await _hashSourcesAside(root);
+    return SourceServerBinaries._(root, 'dev-$hash', dart, environment);
   }
 
   static const _source = 'packages/bao_remote/bin/baocode_server.dart';
@@ -176,8 +173,8 @@ class SourceServerBinaries implements RemoteServerBinaries {
     final out = File(
       p.join(root, 'build', 'remote', 'dev', '$version-$platform'),
     );
-    if (!out.existsSync()) {
-      out.parent.createSync(recursive: true);
+    if (!await out.exists()) {
+      await out.parent.create(recursive: true);
       final result = await Process.run(
         _dart,
         [
@@ -248,3 +245,6 @@ class SourceServerBinaries implements RemoteServerBinaries {
     return '${crypto.sha256.convert(bytes.takeBytes())}'.substring(0, 12);
   }
 }
+
+Future<String> _hashSourcesAside(String root) =>
+    Isolate.run(() => SourceServerBinaries._hashSources(root));
