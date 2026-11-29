@@ -1275,4 +1275,47 @@ void main() {
     await pumpEventQueue();
     kernel.dispose();
   });
+
+  test('with no context picked, a restarted CLI reads the window it last '
+      'counted until it counts again, not 200K', () async {
+    final launches = <ClaudeLaunch>[];
+    final clis = <FakeCli>[];
+    final kernel = ClaudeCodeKernel(
+      MockKernels.claudeCode,
+      const KernelContext(cwd: '/p', settings: {'model': 'opus'}),
+      start: (launch) async {
+        launches.add(launch);
+        // The first counts the CLI's own 1M; the second has not answered
+        // yet, as in the middle of a turn.
+        final cli = FakeCli(
+          refused: launches.length > 1 ? {'get_context_usage'} : const {},
+        );
+        clis.add(cli);
+        return cli;
+      },
+    );
+    final windows = <int>[];
+    kernel.events.listen((event) {
+      if (event is UsageReported) windows.add(event.usage.window);
+    });
+
+    kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
+    await pumpEventQueue();
+    expect(launches.single.autocompact, isNull);
+    expect(kernel.contextWindow, 1000000);
+    clis.last
+      ..push({'type': 'system', 'subtype': 'init', 'session_id': 's1'})
+      ..push({'type': 'result', 'subtype': 'success', 'is_error': false});
+    await pumpEventQueue();
+
+    kernel.release();
+    await pumpEventQueue();
+    kernel.send(const KernelTurn(id: 'u2', text: 'again'));
+    await pumpEventQueue();
+    expect(launches, hasLength(2));
+    expect(kernel.contextWindow, 1000000);
+    expect(windows, isNotEmpty);
+    expect(windows, everyElement(1000000));
+    kernel.dispose();
+  });
 }

@@ -1653,8 +1653,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle();
-    // Each of Claude Code's own models holds 1M (#1270): the context in
-    // effect goes with it, in the label and in the window.
+    // Each of Claude Code's own models holds 1M (#1270): the context picked
+    // goes with it, in the label and in the window, for the next message
+    // to start on.
     expect(picker('Sonnet 5 · 1M · Low'), findsOneWidget);
     expect(session.context?.window, 1000000);
   });

@@ -3218,12 +3218,14 @@ class ClaudeCodeKernel
   List<KernelCommand>? _commandCache;
 
   /// What the CLI counted, once it runs with the window now picked; before
-  /// that, the window it is to start with (200K when none is picked), so
-  /// the context reads the same before the first message as after it.
+  /// that, the window it is to start with, so the context reads the same
+  /// before the first message as after it. With none picked, the CLI's own:
+  /// as it last counted it (200K before any count), not 200K again after
+  /// each restart.
   @override
   int get contextWindow => _contextReported && _launchedWindow == _autocompact
       ? _contextWindow
-      : _autocompact ?? 200000;
+      : _autocompact ?? _contextWindow;
 
   _ModelInfo? get _currentModel {
     final models = _catalog.models;
