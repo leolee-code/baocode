@@ -1050,9 +1050,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     if (cwd == null) return path;
     final paths = RemoteLocation.pathsOf(cwd);
     path = nativePath(path, paths);
-    return paths.isAbsolute(path)
-        ? path
-        : paths.join(RemoteLocation.pathOf(cwd), path);
+    return paths.normalize(
+      paths.isAbsolute(path)
+          ? path
+          : paths.join(RemoteLocation.pathOf(cwd), path),
+    );
   }
 
   Iterable<({int seq, FileChange change, String? turnId})> get _pendingEdits {

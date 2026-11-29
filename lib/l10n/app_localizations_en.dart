@@ -4033,6 +4033,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String revealInFileManagerFailed(String name, String manager) {
+    return 'Unable to show \'$name\' in $manager.';
+  }
+
+  @override
   String get placeholderTryAgain => 'Try Again';
 
   @override
