@@ -14166,4 +14166,7 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get explorerCompactFoldersSettingDescription =>
       '以紧凑形式显示文件夹，将仅包含单个子文件夹的层级合并为一行（例如 java/com/example）。（explorer.compactFolders）';
+
+  @override
+  String get turnSpeedEstimatedHint => '预估输出速度';
 }

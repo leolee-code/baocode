@@ -9591,5 +9591,6 @@
     }
   },
   "explorerCompactFoldersSetting": "Compact folders",
-  "explorerCompactFoldersSettingDescription": "Render folders in a compact form, combining single child folders into one row (e.g. java/com/example). (explorer.compactFolders)"
+  "explorerCompactFoldersSettingDescription": "Render folders in a compact form, combining single child folders into one row (e.g. java/com/example). (explorer.compactFolders)",
+  "turnSpeedEstimatedHint": "Estimated output speed"
 }

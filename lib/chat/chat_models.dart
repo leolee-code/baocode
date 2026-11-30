@@ -102,16 +102,42 @@ class TurnUsage {
   int? get totalTokens => inputTokens == null && outputTokens == null
       ? null
       : (inputTokens ?? 0) + (outputTokens ?? 0);
+
+  /// Combines two usage summaries from sequential sub-turns of the same prompt.
+  static TurnUsage? merge(TurnUsage? first, TurnUsage? second) {
+    if (first == null) return second;
+    if (second == null) return first;
+    return TurnUsage(
+      inputTokens: first.inputTokens == null && second.inputTokens == null
+          ? null
+          : (first.inputTokens ?? 0) + (second.inputTokens ?? 0),
+      outputTokens: first.outputTokens == null && second.outputTokens == null
+          ? null
+          : (first.outputTokens ?? 0) + (second.outputTokens ?? 0),
+      tokensPerSecond: second.tokensPerSecond ?? first.tokensPerSecond,
+      costUsd: first.costUsd == null && second.costUsd == null
+          ? null
+          : (first.costUsd ?? 0) + (second.costUsd ?? 0),
+    );
+  }
 }
 
 /// What the model has written so far in the turn under way, and how fast it
 /// writes (now while it does, else on average so far; null before it has
 /// written long enough to say).
 class TurnOutput {
-  const TurnOutput({required this.tokens, this.tokensPerSecond});
+  const TurnOutput({
+    required this.tokens,
+    this.tokensPerSecond,
+    this.estimatedTokensPerSecond,
+  });
 
   final int tokens;
   final double? tokensPerSecond;
+
+  /// Fallback estimated speed (shown as `~X tok/s`) before [tokensPerSecond]
+  /// has enough timed streaming span to sample.
+  final double? estimatedTokensPerSecond;
 }
 
 /// A picture sent with a message.
@@ -153,7 +179,13 @@ final imageReferencePattern = RegExp(r'\[Image #(\d+)\]');
 
 /// Plain assistant prose. Supports `inline code` and `- ` bullet lines.
 class AssistantTextItem extends ChatItem {
-  const AssistantTextItem(this.raw, {this.at, this.finalReply = false});
+  const AssistantTextItem(
+    this.raw, {
+    this.at,
+    this.finalReply = false,
+    this.worked,
+    this.usage,
+  });
 
   /// All of it, as the agent wrote it.
   final String raw;
@@ -166,6 +198,28 @@ class AssistantTextItem extends ChatItem {
   /// teammate message or background task notification, must not fold it into
   /// the turn's work.
   final bool finalReply;
+
+  /// How long an unprompted turn (one with no [UserMessageItem] of its own,
+  /// e.g. a background task notification follow-up) took to produce this
+  /// reply, when known.
+  final Duration? worked;
+
+  /// What that unprompted turn spent, kept with [worked], when known.
+  final TurnUsage? usage;
+
+  AssistantTextItem copyWith({
+    String? raw,
+    DateTime? at,
+    bool? finalReply,
+    Duration? worked,
+    TurnUsage? usage,
+  }) => AssistantTextItem(
+    raw ?? this.raw,
+    at: at ?? this.at,
+    finalReply: finalReply ?? this.finalReply,
+    worked: worked ?? this.worked,
+    usage: usage ?? this.usage,
+  );
 
   /// What it said: without what it suggests the user send next, at its end
   /// ([suggestions]).

@@ -370,6 +370,7 @@ class ClaudeCodeKernel
   final _scheduled = ScheduledJobs();
 
   String? _turn;
+  bool _turnUnprompted = false;
 
   /// When [_turn] began, to time it if the CLI does not.
   DateTime? _turnStarted;
@@ -1278,6 +1279,7 @@ class ClaudeCodeKernel
 
   void _beginTurn(String id, {bool unprompted = false}) {
     _turn = id;
+    _turnUnprompted = unprompted;
     _limitHit(null);
     _turnStarted = DateTime.now();
     _usage?.requested();
@@ -1293,7 +1295,9 @@ class ClaudeCodeKernel
   }) {
     final turn = _turn;
     if (turn == null) return;
+    final unprompted = _turnUnprompted;
     _turn = null;
+    _turnUnprompted = false;
     if (interrupted) _cancelSdkCalls();
     worked ??= switch (_turnStarted) {
       final started? => DateTime.now().difference(started),
@@ -1308,6 +1312,15 @@ class ClaudeCodeKernel
         tokensPerSecond: streamed.tokensPerSecond,
         costUsd: usage?.costUsd,
       );
+    } else if (usage != null && usage.tokensPerSecond == null) {
+      // Counted by the result alone (Antigravity's): timed as it streamed
+      // all the same.
+      usage = TurnUsage(
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        tokensPerSecond: _translator.averageSpeed ?? _translator.estimatedSpeed,
+        costUsd: usage.costUsd,
+      );
     }
     for (final MapEntry(key: id, value: permission) in _permissions.entries) {
       emit(InteractionResolved(nextSeq, id));
@@ -1317,10 +1330,14 @@ class ClaudeCodeKernel
     }
     _permissions.clear();
     // Stopped too: its work folds all the same (the session file tells it
-    // was stopped).
+    // was stopped). Unprompted turns have no prompt uuid in the session file,
+    // so key them by the final assistant message's uuid instead.
     if (worked != null) {
+      final statsKey = unprompted
+          ? (_translator.lastReplyEventId ?? turn)
+          : turn;
       if ((_turnStats, _sessionId) case (final stats?, final session?)) {
-        stats.write(session, turn, (worked: worked, usage: usage));
+        stats.write(session, statsKey, (worked: worked, usage: usage));
       }
     }
     emit(

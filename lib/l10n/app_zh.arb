@@ -4032,5 +4032,6 @@
   "remoteInstallingAgyProgress": "正在 {host} 上安装 Antigravity CLI… {percent}%",
   "remoteUploadingAgy": "正在把 Antigravity CLI 传到 {host}… {percent}%",
   "explorerCompactFoldersSetting": "折叠单子文件夹",
-  "explorerCompactFoldersSettingDescription": "以紧凑形式显示文件夹，将仅包含单个子文件夹的层级合并为一行（例如 java/com/example）。（explorer.compactFolders）"
+  "explorerCompactFoldersSettingDescription": "以紧凑形式显示文件夹，将仅包含单个子文件夹的层级合并为一行（例如 java/com/example）。（explorer.compactFolders）",
+  "turnSpeedEstimatedHint": "预估输出速度"
 }

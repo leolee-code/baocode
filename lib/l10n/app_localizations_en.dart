@@ -14991,4 +14991,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get explorerCompactFoldersSettingDescription =>
       'Render folders in a compact form, combining single child folders into one row (e.g. java/com/example). (explorer.compactFolders)';
+
+  @override
+  String get turnSpeedEstimatedHint => 'Estimated output speed';
 }
