@@ -111,7 +111,10 @@ class LanguageService extends ChangeNotifier {
   }
 
   /// The active document, or its text, changed: its symbols follow.
-  void documentChanged() => _symbols?.update(_workspace?.active);
+  void documentChanged() {
+    final active = _workspace?.active;
+    _symbols?.update(active != null && active.isLocal ? null : active);
+  }
 
   /// The display language can be read: what waited for it is done.
   void localized() {
@@ -309,8 +312,11 @@ class LanguageService extends ChangeNotifier {
   /// (`FileBasedRecommendations`): a notification with Install.
   void recommendServers() {
     final languages = _languages;
-    final path = _workspace?.active?.path;
-    if (!_localized || languages == null || path == null) return;
+    final active = _workspace?.active;
+    if (!_localized || languages == null || active == null || active.isLocal) {
+      return;
+    }
+    final path = active.path;
     for (final status in languages.statusFor(path)) {
       if (status.state == LanguageServerState.missing &&
           status.installable &&
@@ -369,8 +375,9 @@ class LanguageService extends ChangeNotifier {
     final ids = {
       id,
       for (final doc in workspace.documents)
-        for (final status in languages.statusFor(doc.path))
-          if (status.serverId.split('#').first == id) status.serverId,
+        if (!doc.isLocal)
+          for (final status in languages.statusFor(doc.path))
+            if (status.serverId.split('#').first == id) status.serverId,
     };
     ids.forEach(languages.retry);
   }
@@ -383,11 +390,12 @@ class LanguageService extends ChangeNotifier {
     if (languages == null || workspace == null) return const {};
     return {
       for (final doc in workspace.documents)
-        for (final status in languages.statusFor(doc.path))
-          if (status.state == LanguageServerState.missing &&
-              status.installable &&
-              !_ignored().contains(status.serverId))
-            status.serverId.split('#').first,
+        if (!doc.isLocal)
+          for (final status in languages.statusFor(doc.path))
+            if (status.state == LanguageServerState.missing &&
+                status.installable &&
+                !_ignored().contains(status.serverId))
+              status.serverId.split('#').first,
     };
   }
 

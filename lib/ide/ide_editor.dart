@@ -344,7 +344,6 @@ class IdeEditorState extends State<IdeEditor> {
       ].join('; ');
     },
   );
-  String _path = '';
   bool _syncing = false;
   bool _positionUpdatePending = false;
   Position? _reportedPosition;
@@ -365,7 +364,6 @@ class IdeEditorState extends State<IdeEditor> {
   @override
   void initState() {
     super.initState();
-    _path = widget.active.path;
     _controller.addListener(_selectionChanged);
     _findController.addListener(_refreshFindResults);
     widget.workspace.addListener(_workspaceChanged);
@@ -443,7 +441,7 @@ class IdeEditorState extends State<IdeEditor> {
     if (navigated != null) _caretsNavigated = navigated;
     final controller = _nativeController;
     final doc = widget.active;
-    if (!widget.gitBlame || controller == null || !doc.isFile) {
+    if (!widget.gitBlame || controller == null || !doc.isFile || doc.isLocal) {
       _blame.clear();
       return;
     }
@@ -523,7 +521,8 @@ class IdeEditorState extends State<IdeEditor> {
         controller == null ||
         !widget.nativeEditorEnabled ||
         doc.readOnly ||
-        doc.isUntitled) {
+        doc.isUntitled ||
+        doc.isLocal) {
       _disposeLanguageSession();
       return;
     }
@@ -1053,9 +1052,7 @@ class IdeEditorState extends State<IdeEditor> {
     if (!doc.tailing) return;
     final view = _surfaceView;
     if (view == null) return;
-    final atBottom = view.isAtBottom(
-      tolerance: math.max(8.0, view.lineHeight),
-    );
+    final atBottom = view.isAtBottom(tolerance: math.max(8.0, view.lineHeight));
     final wasPaused = _tailPaused.contains(doc);
     if (!atBottom && !wasPaused) {
       _tailPaused.add(doc);
@@ -1521,6 +1518,7 @@ class IdeEditorState extends State<IdeEditor> {
   bool get canAnnotate =>
       widget.nativeEditorEnabled &&
       widget.active.isFile &&
+      !widget.active.isLocal &&
       widget.active.diff == null &&
       widget.workspace.gitAt(widget.active.path) != null;
 
@@ -1528,6 +1526,7 @@ class IdeEditorState extends State<IdeEditor> {
   bool get canShowHistory =>
       widget.onShowHistory != null &&
       widget.active.isFile &&
+      !widget.active.isLocal &&
       widget.active.diff == null &&
       widget.workspace.gitAt(widget.active.path) != null;
 
@@ -1703,7 +1702,7 @@ class IdeEditorState extends State<IdeEditor> {
   /// [doc]'s lines changed since HEAD, where it is a file in a repository
   /// shown in its own tab.
   IdeGitLineChanges? _lineChangesOf(IdeDocument doc) {
-    final repository = doc.isFile && doc.diff == null
+    final repository = doc.isFile && !doc.isLocal && doc.diff == null
         ? widget.workspace.gitAt(doc.path)
         : null;
     final shown = _lineChanges[doc];
@@ -2072,7 +2071,7 @@ class IdeEditorState extends State<IdeEditor> {
           workspaceChanged ? oldWidget.workspace : null,
         );
       }
-      if (oldWidget.active.path != widget.active.path ||
+      if (oldWidget.active.key != widget.active.key ||
           _controller.text != widget.active.text ||
           oldWidget.nativeEditorEnabled ||
           workspaceChanged) {
@@ -2080,7 +2079,6 @@ class IdeEditorState extends State<IdeEditor> {
         changed = true;
       }
     }
-    _path = widget.active.path;
     if (changed) {
       _hideReadOnlyHint();
       _scheduleFindRefresh();
@@ -2136,7 +2134,7 @@ class IdeEditorState extends State<IdeEditor> {
 
   void _changed(String text) {
     if (!_syncing) {
-      widget.workspace.edit(_path, text);
+      widget.workspace.editDocument(widget.active, text);
       _snapshot = widget.active.model.snapshot;
       _refreshFindResults();
     }
@@ -2690,7 +2688,9 @@ class IdeEditorState extends State<IdeEditor> {
   void _gotoMarker({required bool next}) {
     final languages = widget.workspace.languages;
     final controller = _nativeController;
-    if (languages == null || controller == null) return;
+    if (languages == null || controller == null || widget.active.isLocal) {
+      return;
+    }
     final path = widget.active.path;
     final diagnostics = languages.diagnosticsFor(path);
     final caret = controller.value.selection.extentOffset;
@@ -2825,7 +2825,7 @@ class IdeEditorState extends State<IdeEditor> {
     final replacement = _replacePattern.buildReplaceString(
       matches[_findIndex].matches,
     );
-    widget.workspace.applyEdits(widget.active.path, [
+    widget.workspace.applyEditsToDocument(widget.active, [
       EditorDocumentEdit(range, replacement),
     ]);
     _snapshot = widget.active.model.snapshot;
@@ -2842,7 +2842,7 @@ class IdeEditorState extends State<IdeEditor> {
     );
     if (matches.isEmpty) return;
     final pattern = _replacePattern;
-    widget.workspace.applyEdits(document.path, [
+    widget.workspace.applyEditsToDocument(document, [
       for (final match in matches)
         EditorDocumentEdit(
           match.range,
@@ -2869,7 +2869,7 @@ class IdeEditorState extends State<IdeEditor> {
   /// the workspace's model synchronously, so it has no separate text to flush.
   Future<void> flush() async {
     if (!_syncing && !widget.nativeEditorEnabled) {
-      widget.workspace.edit(_path, _controller.text);
+      widget.workspace.editDocument(widget.active, _controller.text);
     }
   }
 
