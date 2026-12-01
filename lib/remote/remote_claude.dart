@@ -22,6 +22,7 @@ import '../kernel/claude_code/claude_storage_io.dart';
 import '../kernel/claude_code/dart_core_transport.dart';
 import '../kernel/claude_code/process_transport.dart';
 import '../models/launch_environment.dart';
+import '../models/model_providers.dart';
 import 'remote_agy.dart';
 import 'remote_claude_install.dart';
 import 'remote_host_settings.dart';
@@ -35,6 +36,13 @@ import 'port_forwards.dart';
 /// installed there for them, as its install guidance says.
 const remoteClaudeInstallCommand =
     'curl -fsSL https://claude.ai/install.sh | bash';
+
+/// Why a remote session without an upstream model cannot fall back to
+/// BaoCode's own core on [host].
+String remoteClaudeNoModel(String host) =>
+    'No model to run on ${RemoteLocation.hostName(host)}: BaoCode\'s own core '
+    'runs on the upstreams of Settings → Models. Add one there, or switch '
+    'this server\'s core to the Claude Code CLI in Settings → SSH.';
 
 /// Claude Code where [launch]'s project is: on its host for a remote one.
 /// BaoCode's own core only on an upstream's model ([ClaudeLaunch.env]):
@@ -75,6 +83,7 @@ Future<RemoteProcess> startRemoteCore(
   SshHost host, {
   required bool model,
   bool install = true,
+  bool hasUpstreams = false,
   required Future<RemoteProcess> Function(String? core) start,
 }) async {
   Future<RemoteProcess> cli() async {
@@ -89,7 +98,7 @@ Future<RemoteProcess> startRemoteCore(
 
   switch (remoteCoreOf(host.host)) {
     case SshCore.builtin:
-      if (!model) throw const ClaudeNoModel(ClaudeCore.noModel);
+      if (!model) throw ClaudeNoModel(remoteClaudeNoModel(host.host));
       return start('builtin');
     case SshCore.cli:
       return cli();
@@ -97,7 +106,10 @@ Future<RemoteProcess> startRemoteCore(
       try {
         return await start(null);
       } on ClaudeNotInstalled {
-        if (!model) throw const ClaudeNoModel(ClaudeCore.noModel);
+        if (!model) {
+          if (hasUpstreams) rethrow;
+          throw ClaudeNoModel(remoteClaudeNoModel(host.host));
+        }
         return start('builtin');
       }
   }
@@ -486,6 +498,7 @@ class RemoteClaudeTransport implements ClaudeCodeTransport {
       final process = await startRemoteCore(
         host,
         model: env != null,
+        hasUpstreams: ModelProviders.current.enabled.isNotEmpty,
         start: (core) => client.startClaude(
           cwd: cwd,
           // A key in its flag settings: written to a file there instead.
@@ -516,7 +529,9 @@ class RemoteClaudeTransport implements ClaudeCodeTransport {
         'Claude Code is not installed on ${RemoteLocation.hostName(host.host)}',
         detail:
             '${error.detail ?? error.message}\n\nInstall it there, in a '
-            'terminal of the project:\n$remoteClaudeInstallCommand',
+            'terminal of the project:\n$remoteClaudeInstallCommand\n\n'
+            'Or switch this server\'s core to Claude Code CLI in '
+            'Settings → SSH to have BaoCode install it automatically.',
       );
     } on ClaudeUnavailable catch (error) {
       throw ClaudeUnavailable(

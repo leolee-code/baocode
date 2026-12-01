@@ -857,7 +857,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
               resume: session,
               // As it was left, or as a new agent starts.
               settings: _setUp(session.cwd, {
-                ..._preferredSettings,
+                ..._preferredSettingsFor(session.cwd),
                 ...?_agentSettings[session.id],
               }),
               workspace: () => _kernelWorkspace(session.cwd),
@@ -1433,9 +1433,20 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   KernelDescriptor get preferredKernel => _preferredKernel;
   KernelDescriptor _preferredKernel;
 
-  /// The mode, model, context and effort a new agent starts with: the
-  /// last ones picked.
-  Map<String, String> get _preferredSettings => Map.unmodifiable(_settings);
+  /// The mode, model, context and effort a new agent starts with in [cwd]:
+  /// the last ones picked, with the last model kept apart for each SSH host
+  /// so a local model pick does not spill over onto remote servers (and vice
+  /// versa).
+  Map<String, String> _preferredSettingsFor(String? cwd) {
+    final host = cwd == null ? null : RemoteLocation.hostOf(cwd);
+    if (host == null) return Map.unmodifiable(_settings);
+    final result = Map<String, String>.of(_settings)
+      ..remove(KernelChoiceKind.model.name);
+    if (_hostModels[host] case final model?) {
+      result[KernelChoiceKind.model.name] = model;
+    }
+    return Map.unmodifiable(result);
+  }
 
   /// The model a new agent starts on: Settings → Models' pick, else the
   /// one last picked; null for its kernel's own.
@@ -1443,6 +1454,10 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       ModelProviders.current.defaultModel ??
       _settings[KernelChoiceKind.model.name];
   final Map<String, String> _settings = {};
+
+  /// The model last picked on each SSH host, by host key: kept apart from
+  /// local [_settings] so local and remote hosts keep independent defaults.
+  final Map<String, String> _hostModels = {};
 
   /// Language servers the Fast Ide is not to recommend installing again.
   Set<String> get ignoredServerRecommendations =>
@@ -3066,6 +3081,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       _layout = WorkspaceLayout.ide;
     }
     _settings.addAll(strings(kept['settings']));
+    _hostModels.addAll(strings(kept['hostModels']));
     // A provider's model's context (by its number of tokens) was kept as
     // shown, picked or not, before #914: let go once, for each to follow
     // its upstream until one is picked.
@@ -3257,6 +3273,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       'layout': _layout.name,
       if (_paneTabs) 'paneTabs': true,
       'settings': _settings,
+      if (_hostModels.isNotEmpty) 'hostModels': _hostModels,
       'contextPicks': 1,
       'agents': _agentSettings,
       'ignoredRecommendations': [..._ignoredRecommendations],
@@ -3414,6 +3431,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     void listener() => _sync(thread);
     _listeners[thread] = listener;
     thread.session.addListener(listener);
+    _snapshots[thread] = thread._snapshot;
   }
 
   /// Keeps the sidebar current as the agent works: names a new agent after
@@ -3483,7 +3501,15 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
         before.permission,
         snapshot.permission,
       );
-      remember(KernelChoiceKind.model, before.model, snapshot.model);
+      if (RemoteLocation.hostOf(thread.project.path) case final host?) {
+        final now = snapshot.model;
+        if (now != null && before.model != null && now != before.model) {
+          _hostModels[host] = now;
+          changed = true;
+        }
+      } else {
+        remember(KernelChoiceKind.model, before.model, snapshot.model);
+      }
       remember(KernelChoiceKind.effort, before.effort, snapshot.effort);
       remember(KernelChoiceKind.context, before.context, snapshot.context);
       // And each model's own, for it to go back to (see modelSettingKey):
@@ -3891,7 +3917,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
         } ??
         _preferredKernel;
     final settings = _setUp(project.path, {
-      ..._preferredSettings,
+      ..._preferredSettingsFor(project.path),
       // Settings → Models' pick, if any, over the last one.
       KernelChoiceKind.model.name: ?ModelProviders.current.defaultModel,
     });
@@ -3984,7 +4010,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
           cwd: record.cwd,
           resume: record,
           settings: _setUp(record.cwd, {
-            ..._preferredSettings,
+            ..._preferredSettingsFor(record.cwd),
             ...?_agentSettings[record.id],
           }),
           workspace: () => _kernelWorkspace(record.cwd),

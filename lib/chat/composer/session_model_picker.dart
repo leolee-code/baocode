@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../kernel/agent_kernel.dart';
 import '../../kernel/kernel_types.dart';
 import '../../l10n/l10n.dart';
-import '../../models/model_provider.dart' show parseModelRef;
+import '../../models/model_provider.dart' show builtinProviderId, parseModelRef;
 import '../../models/model_providers.dart';
 import '../../models/model_runtime.dart' show codexService;
 import '../../models/model_welcome.dart';
@@ -163,6 +163,10 @@ class SessionModelPicker extends StatelessWidget {
           : l10n.modelsFallbackHint(picked, fallback),
       menuWidth: 260,
       searchPlaceholder: l10n.modelsSearch,
+      alwaysShowGroups: model.options.any(
+        (option) =>
+            option.group != null && option.group!.id != builtinProviderId,
+      ),
       footers: [
         if (fallback != null)
           (
