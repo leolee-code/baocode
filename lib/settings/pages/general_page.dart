@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../ide/explorer_compact_folders.dart';
 import '../../ide/explorer_excludes.dart';
+import '../../ide/file_encoding.dart';
+import '../../ide/file_service.dart' show TextEncodings;
 import '../../ide/git/commit_message.dart' show CommitMessagePromptSetting;
 import '../../ide/terminal/terminal_clipboard.dart'
     show TerminalCopyOnSelection;
@@ -285,6 +287,8 @@ class GeneralSettingsPage extends StatelessWidget {
         ?settings,
         TerminalCopyOnSelection.on,
         ExplorerCompactFolders.on,
+        FileEncodingSettings.defaultEncoding,
+        FileEncodingSettings.autoGuess,
       ]),
       builder: (context, _) {
         final current = CommitAttribution.parse(
@@ -526,6 +530,75 @@ class GeneralSettingsPage extends StatelessWidget {
                           );
                         } else {
                           ExplorerCompactFolders.set(on);
+                        }
+                      },
+                    ),
+                    Builder(
+                      builder: (context) {
+                        final currentEncoding = settings != null
+                            ? FileEncodingSettings.parseEncoding(
+                                settings[FileEncodingSettings.encodingKey],
+                              )
+                            : FileEncodingSettings.defaultEncoding.value;
+                        final encodingLabel = TextEncodings.labelLongOf(
+                          currentEncoding,
+                        );
+                        return SettingsRow(
+                          label: l10n.generalSettingsFileEncoding,
+                          description:
+                              l10n.generalSettingsFileEncodingDescription,
+                          trailing: SettingsDropdown(
+                            current: encodingLabel,
+                            width: 240,
+                            semanticLabel: l10n
+                                .generalSettingsFileEncodingLabel(
+                                  encodingLabel,
+                                ),
+                            entries: () => [
+                              for (final info in TextEncodings.all)
+                                IdeMenuAction(
+                                  info.labelLong,
+                                  checked: info.id == currentEncoding,
+                                  onSelected: () {
+                                    FileEncodingSettings.defaultEncoding.value =
+                                        info.id;
+                                    if (settings != null) {
+                                      _write(
+                                        FileEncodingSettings.encodingKey,
+                                        info.id == TextEncodings.utf8Id
+                                            ? null
+                                            : info.id,
+                                      );
+                                    } else {
+                                      FileEncodingSettings.setDefaultEncoding(
+                                        info.id,
+                                      );
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    SettingsSwitchRow(
+                      label: l10n.generalSettingsAutoGuessEncoding,
+                      description:
+                          l10n.generalSettingsAutoGuessEncodingDescription,
+                      value: settings != null
+                          ? FileEncodingSettings.parseAutoGuess(
+                              settings[FileEncodingSettings.autoGuessKey],
+                            )
+                          : FileEncodingSettings.autoGuess.value,
+                      onChanged: (on) {
+                        FileEncodingSettings.autoGuess.value = on;
+                        if (settings != null) {
+                          _write(
+                            FileEncodingSettings.autoGuessKey,
+                            on ? null : false,
+                          );
+                        } else {
+                          FileEncodingSettings.setAutoGuess(on);
                         }
                       },
                     ),

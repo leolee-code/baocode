@@ -9592,5 +9592,31 @@
   },
   "explorerCompactFoldersSetting": "Compact folders",
   "explorerCompactFoldersSettingDescription": "Render folders in a compact form, combining single child folders into one row (e.g. java/com/example). (explorer.compactFolders)",
-  "turnSpeedEstimatedHint": "Estimated output speed"
+  "turnSpeedEstimatedHint": "Estimated output speed",
+  "wbSelectEncoding": "Select Encoding",
+  "cmdChangeEncoding": "Change File Encoding",
+  "encodingSelectAction": "Select Action",
+  "encodingReopenWith": "Reopen with Encoding",
+  "encodingReopenWithDescription": "Reopen active file with a specific encoding",
+  "encodingSaveWith": "Save with Encoding",
+  "encodingSaveWithDescription": "Save active file with a specific encoding",
+  "encodingSelectToReopen": "Select file encoding to reopen the file",
+  "encodingSelectToSave": "Select file encoding to save the file",
+  "encodingAutoDetect": "Auto Detect",
+  "encodingGuessed": "Guessed from content",
+  "encodingDirtyReopenTitle": "Reopen with Encoding",
+  "encodingDirtyReopenMessage": "This file has unsaved changes. Reopening with a different encoding will discard those changes.",
+  "encodingDiscardAndReopen": "Discard & Reopen",
+  "generalSettingsFileEncoding": "Default File Encoding",
+  "generalSettingsFileEncodingDescription": "Default character set encoding used when reading and writing files (files.encoding).",
+  "generalSettingsFileEncodingLabel": "Default File Encoding: {encoding}",
+  "@generalSettingsFileEncodingLabel": {
+    "placeholders": {
+      "encoding": {
+        "type": "String"
+      }
+    }
+  },
+  "generalSettingsAutoGuessEncoding": "Auto Guess Encoding",
+  "generalSettingsAutoGuessEncodingDescription": "Automatically guess the character set encoding when opening non-UTF-8 files (GBK, Shift JIS, Big5, etc.)."
 }
