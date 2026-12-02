@@ -138,6 +138,22 @@
 - 上游 #1292：会话里有 agent 用 CronCreate 或 ScheduleWakeup 排好的任务时，会话不显示也不释放 Claude Code 进程，任务到点后会继续调用模型上游，无人值守。连的仍是用户配置的上游。
 - 上游 #1271：内置核心（`packages/bao_agent`）直接依赖 `image`，`packages/bao_agent/lib/src/tools/image_fit.dart` 用它把 agent 读到的图片解码、缩放，再编码成 PNG 或 JPEG。`pubspec.lock` 没变，`image` 原来就在白名单里，不联网。
 
+## 合并上游到 #1405 的第二批
+
+分支 `merge/upstream-2026-11-29-rest` 又移植了 24 个上游提交，大多要手工去掉已删模块（手机连接、机器人、渠道版、自动更新、服务端下载、推荐上游）和未合入的 Antigravity 的部分，每个提交的说明里写了去掉了什么。`test/policy` 没有报出新条目：没有新增联网文件、代码里的域名、依赖或原生联网代码，白名单没有改动。
+
+没合的：上游 #1310（git 自动 fetch，后台定时联网）和 #1191（网页步骤取站点图标）等待决定，与它们相连的部分都去掉了；#1377 只带了提交信息规则，没带自动 fetch 的设置行。
+
+测试查不到、靠人看过的几项，都不新增外联对象：
+
+- 上游 0eae60e4：打开 SSH 远程项目时，把本机 `~/.claude/skills` 里的用户 skills 复制到远程主机的临时目录（`lib/remote/remote_skills.dart`，单个文件 1 MB、单个 skill 2 MB、合计 8 MB 封顶），远程的 Claude Code 和内置核心用 `--add-dir` 加载，不改远程的 `~/.claude/skills`。**默认开**，设置项 `remote.shareUserSkills`，在"设置 → SSH"里可关。内容只到用户自己的 SSH 主机，经系统的 `ssh`。
+- 上游 #1344：远程服务端启动时删除远程主机上旧版本的 `~/.baocode-server/<VERSION>/`，最多保留 3 个。只删远程主机上的本地文件。
+- 上游 52b267ae：SSH 启动器可以直接上传已压缩的服务端构建（`GzippedRemoteServerBinaries`）。上游用它上传下载来的 `.gz`；本仓库不下载服务端，`DownloadedServerBinaries` 仍然删除，这个接口目前没有实现者，启动器照旧在本机压缩随包的构建再上传。
+- 上游 66ae1eba：对话里切换内核的分隔线。上游用于 Claude Code 和 Antigravity 之间切换；本仓库只有 Claude Code 一个内核，这部分保留但不会出现，除非对话记录自己写明了别的 `kernelId`。同一提交的会话索引搜索只读本机或远程主机上的对话记录。
+- 上游 #1323：新用户第一次启动时创建 `~/BaoCode` 并显示一段录好的演示对话，不运行任何东西。演示里有几个外部网址，只是文字，不取图片或图标。
+- 上游 #1288：发送的图片另存为本机文件（数据目录），告诉 agent 文件路径；远程项目不存。
+- 上游 685fdb77：跳板机的密码按提示里的 `user@host` 存进系统钥匙串，不同目标经同一跳板机时复用，不再重复询问。存储方式不变。
+
 ## 随包携带的 BaoCode Bash
 
 Windows 安装包带有 BaoCode Bash（`bash\bash.exe`），agent 默认用它跑命令。它从 `third_party/bash-exe/` 的源码构建（上游 commit `b649c538`，git subtree 引入），应用**不下载它**。来源、构建和升级步骤见 `docs/bash-exe.md`。
