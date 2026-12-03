@@ -2638,9 +2638,11 @@ class ClaudeCodeKernel
         } else if (!agy &&
             _launchedProvider.isEmpty &&
             host != null &&
+            !_isPermissionError(message) &&
             _notLoggedIn(error)) {
           // On a host over SSH running Claude Code's own login: what may be
-          // why, and what to do. Never on Antigravity or an upstream's.
+          // why, and what to do. Never on Antigravity, an upstream's, or an
+          // authenticated 403 permission denial (e.g. org-disabled OAuth).
           noticeText = '$error\n\n${remoteLoginHint(host)}';
         } else {
           noticeText = error;
@@ -3490,9 +3492,20 @@ class ClaudeCodeKernel
     }
   }
 
-  /// Whether [text] says Claude Code is not logged in.
+  /// Whether a `result` error message is an authenticated permission denial
+  /// (e.g. HTTP 403 `oauth_not_allowed_for_organization`), not a missing login.
+  static bool _isPermissionError(Map<String, Object?> message) =>
+      message['api_error_type'] == 'permission_error' ||
+      message['api_error_code'] == 'oauth_not_allowed_for_organization';
+
+  /// Whether [text] says Claude Code is not logged in (excluding authenticated
+  /// organization-policy denials that mention "API key" as an alternative).
   static bool _notLoggedIn(String text) {
     final lower = text.toLowerCase();
+    if (lower.contains('disabled claude subscription access') ||
+        lower.contains('oauth_not_allowed_for_organization')) {
+      return false;
+    }
     return lower.contains('login') ||
         lower.contains('api key') ||
         lower.contains('authenticat');
