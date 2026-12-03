@@ -193,6 +193,7 @@ class LanguageService extends ChangeNotifier {
       label: l10n.langServerLogLabel,
       read: read,
       refresh: true,
+      canTail: true,
     );
   }
 
