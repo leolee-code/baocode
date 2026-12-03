@@ -154,6 +154,30 @@
 - 上游 #1288：发送的图片另存为本机文件（数据目录），告诉 agent 文件路径；远程项目不存。
 - 上游 685fdb77：跳板机的密码按提示里的 `user@host` 存进系统钥匙串，不同目标经同一跳板机时复用，不再重复询问。存储方式不变。
 
+## 合并上游到 2026-12-03 的第一批
+
+分支 `merge/upstream-2026-12-03` 从上游 #1405 之后的提交里移植了 22 个在 main 上没有冲突的（最新到 2026-12-03 的 #1495），原样 cherry-pick，没有删改。没有新增依赖、代码里的域名或原生联网代码。`test/policy` 报出下面一条，**等人工评审，还没加进白名单**：
+
+| 条目 | 来自 | 实际做什么 | 连到哪里 |
+| --- | --- | --- | --- |
+| 联网文件 `packages/bao_remote/lib/src/client/ssh_launcher.dart` | 上游 #1412（Windows 上 SSH 更稳定） | 本机是 Windows 时（`useDynamicForward` 默认只在 Windows 上开，WSL 除外），连远程主机不再只走 `ssh` 的标准输入输出，而是启动 `ssh -D 127.0.0.1:<随机端口>`，再经这个 SOCKS5 端口连到远程主机回环地址上服务端守护进程的端口（服务端以 `--tcp` 运行，连上后先核对令牌，这部分原来就有）。这个文件新增的联网代码只有两处：在 127.0.0.1 上临时绑一个端口取得空闲端口号后立即关掉（`_reserveLocalPort`），以及连本机 127.0.0.1 上的 SOCKS5 端口（`connectViaSocks5`，目标只能是 IPv4 地址，实际传的是远程的 `127.0.0.1`）。转发被拒时回退到原来的标准输入输出。macOS、Linux 上不变。 | 直接连接只限本机回环地址；数据经系统的 `ssh` 到用户的 SSH 主机，和原来一样 |
+
+评审时请注意：`ssh -D` 开的是**不要认证的 SOCKS5 代理**，会话期间一直监听本机 127.0.0.1 的那个端口。本机任何进程都可以用它经用户的 SSH 主机连到那台主机能连到的任何地址，不只是服务端的端口。只在 Windows 客户端上出现。
+
+同一提交里其余的改动不新增外联：`ServerAliveInterval` 从 15 秒改成 30 秒并加 `TCPKeepAlive=no`；空闲时心跳变稀；后台重连时不再弹出 2FA 提示；自动重连连续失败 10 次后停下，等用户点"重新连接"。
+
+测试查不到、靠人看过的几项，都不新增外联对象：
+
+- 上游 #1522：浏览器工具截图时把原图另存一份并把路径告诉 agent。本机项目存在系统临时目录的 `baocode-screenshots/`，SSH 远程项目存在远程主机的 `/tmp/baocode-screenshots/`（经已有的远程连接写入），7 天后清理。
+- 上游 #1511：macOS 的通知用同一个 `threadIdentifier` 分组，只影响本机通知中心的显示。
+- 上游 #1455：`~/.ssh/config` 里的主机也能选内核，仍经系统的 `ssh`。
+
+没合的：
+
+- 39 个和 main 有冲突的提交，留给第二批。
+- Antigravity（上游 #1209 起的第二个内核，经 ACP 运行 Google 的 agy CLI）本分支一直没有，所以 #1405 之后它的 10 个修复也合不进来，要先移植整个内核（上游有 66 个提交碰过它）。上游的实现会**从 Google 的发布源下载和更新 agy CLI**（`antigravity-cli-auto-updater-….run.app` 的清单、`storage.googleapis.com` 的构建，校验 SHA-512；远程项目在本机下载后上传），在 macOS 上用 `/usr/bin/security` 读钥匙串里 agy 登录项的元数据（不读密码），对话内容发往 Google。这和上面“自动下载的东西只有 Claude Code CLI”一条冲突，合入前要单独评审。
+- 远程屏幕、手机连接、推荐上游、发版和官网的提交，以及等决定的 #1310、#1483。
+
 ## 随包携带的 BaoCode Bash
 
 Windows 安装包带有 BaoCode Bash（`bash\bash.exe`），agent 默认用它跑命令。它从 `third_party/bash-exe/` 的源码构建（上游 commit `b649c538`，git subtree 引入），应用**不下载它**。来源、构建和升级步骤见 `docs/bash-exe.md`。
