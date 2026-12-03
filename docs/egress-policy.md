@@ -55,7 +55,7 @@
 - `pubspec.lock` 里解析出的每个包（含各子包的依赖和间接依赖）都登记在测试的白名单里。新增依赖前要看它是否联网、是否带统计或崩溃上报。应用代码不得使用 `package:http`。
 - 监听端口只能绑定 `127.0.0.1`。
 - 不得加入任何统计、埋点、崩溃上报 SDK，也不得把日志、崩溃报告或使用数据发到任何地方。
-- 自动下载的东西只有 Claude Code CLI（来自 `downloads.claude.ai`，校验大小和哈希），且只在用户选择使用 CLI 而本机没有时发生。
+- 自动下载的东西只有两个：Claude Code CLI（来自 `downloads.claude.ai`，校验大小和哈希），只在用户选择使用 CLI 而本机没有时发生；Antigravity CLI（`agy`，来自 `storage.googleapis.com/antigravity-public/antigravity-cli/`，按发布清单校验 SHA-512），只在用户点安装、更新或在卡片里确认安装时下载，但打开 Antigravity 上游的设置页会自动向发布清单查一次最新版本（见下文“移植上游的 Antigravity（ACP 内核）”）。
 
 #### 目前允许的全部外联
 
@@ -65,10 +65,13 @@
 | `api.anthropic.com` | 用 Claude Code 自己的登录查询用量 | 本机 Claude Code 的登录令牌 |
 | `auth.openai.com`、`chatgpt.com`、`api.openai.com` | 用户添加了 ChatGPT（Codex）账号 | 该账号的令牌和对话内容 |
 | `downloads.claude.ai` | 本机没有 Claude Code CLI 且用户选用它 | 无用户数据 |
+| `antigravity-cli-auto-updater-974169037036.us-central1.run.app` | 打开 Antigravity 上游的设置页时查一次最新版本；用户点安装、更新时 | 无用户数据（只有平台名） |
+| `storage.googleapis.com`（只限 `antigravity-public/antigravity-cli/`） | 用户点安装或更新 agy，或在 SSH 项目的卡片里确认安装 | 无用户数据 |
+| agy CLI 连的 Google 服务 | 用户添加了 Antigravity ACP 上游，会话用它的模型 | 对话内容和代码；登录走浏览器的 Google OAuth。作为模型上游，要公司批准才能用 |
 | GitHub、GitLab（含自建） | 用户在"设置 → 账号"里添加了账号 | 令牌、相关 Issue 和 PR 的内容 |
 | 用户添加的 MCP 服务器、hooks 里的地址 | 按用户配置 | 按用户配置 |
 | 已启用插件声明的本机地址（只限 `localhost`、`127.0.0.1`、`::1`） | 用户点输入框上方的插件按钮 | 插件写好的请求 |
-| 用户的 SSH 主机 | 打开远程项目 | 经系统的 `ssh` |
+| 用户的 SSH 主机 | 打开远程项目 | 经系统的 `ssh`。在 SSH 主机上用 Antigravity 时，本机回环地址上的代理会反向转发过去，远程 agy 的流量经本机代理出去 |
 | `open-vsx.org` | 用户浏览或安装主题扩展 | 搜索词 |
 | 语言服务器的下载源（GitHub Releases、npm、PyPI、Go、crates.io 等） | 用户在界面里点安装某个语言服务器 | 无用户数据；**不校验哈希**，部分通过本机的 npm、pip、go、cargo 安装 |
 | 模型上游站点的图标 | 添加上游后取一次站点图标 | 无用户数据 |
@@ -175,12 +178,12 @@
 没合的：
 
 - 39 个和 main 有冲突的提交，留给第二批。
-- Antigravity（上游 #1209 起的第二个内核，经 ACP 运行 Google 的 agy CLI）本分支一直没有，所以 #1405 之后它的 10 个修复也合不进来，要先移植整个内核（上游有 66 个提交碰过它）。上游的实现会**从 Google 的发布源下载和更新 agy CLI**（`antigravity-cli-auto-updater-….run.app` 的清单、`storage.googleapis.com` 的构建，校验 SHA-512；远程项目在本机下载后上传），在 macOS 上用 `/usr/bin/security` 读钥匙串里 agy 登录项的元数据（不读密码），对话内容发往 Google。这和上面“自动下载的东西只有 Claude Code CLI”一条冲突，合入前要单独评审。
+- Antigravity（上游 #1209 起的第二个内核，经 ACP 运行 Google 的 agy CLI）本分支一直没有，所以 #1405 之后它的 10 个修复也合不进来，要先移植整个内核（上游有 66 个提交碰过它）。上游的实现会**从 Google 的发布源下载和更新 agy CLI**（`antigravity-cli-auto-updater-….run.app` 的清单、`storage.googleapis.com` 的构建，校验 SHA-512；远程项目在本机下载后上传），在 macOS 上用 `/usr/bin/security` 读钥匙串里 agy 登录项的元数据（不读密码），对话内容发往 Google。这和当时规则 4 的“自动下载的东西只有 Claude Code CLI”冲突，后来单独移植并经评审，见下文“移植上游的 Antigravity（ACP 内核）”。
 - 远程屏幕、手机连接、推荐上游、发版和官网的提交，以及等决定的 #1310、#1483。
 
 ## 移植上游的 Antigravity（ACP 内核）
 
-分支 `merge/upstream-antigravity`（在 `merge/upstream-2026-12-03` 之上）移植了上游的 Antigravity 内核：应用经 ACP（Agent Client Protocol）驱动 Google 官方的 Antigravity CLI（`agy`），把它当作一种上游协议“Antigravity ACP”（设置 → 模型 → 添加上游 → 协议）。上游有 66 个提交碰过它，很多夹着本仓库已删的模块，所以没有逐个 cherry-pick，而是取上游最新的 Antigravity 文件，再把接入点逐段移植进共享代码（内核、translator、会话、模型设置、远程启动）。**本节等人工评审，下面的条目还没加进白名单，`test/policy` 目前会失败。**
+分支 `merge/upstream-antigravity`（在 `merge/upstream-2026-12-03` 之上）移植了上游的 Antigravity 内核：应用经 ACP（Agent Client Protocol）驱动 Google 官方的 Antigravity CLI（`agy`），把它当作一种上游协议“Antigravity ACP”（设置 → 模型 → 添加上游 → 协议）。上游有 66 个提交碰过它，很多夹着本仓库已删的模块，所以没有逐个 cherry-pick，而是取上游最新的 Antigravity 文件，再把接入点逐段移植进共享代码（内核、translator、会话、模型设置、远程启动）。下面的条目经人工评审后已加进 `test/policy/egress_policy_test.dart` 的白名单。
 
 没移植的：
 
@@ -200,7 +203,7 @@ SSH 主机上：远程服务端先在主机上直接下载（短超时探测）�
 
 只读本机、不发出的：在 macOS 上用 `/usr/bin/security find-generic-password -s gemini -a antigravity`（不带 `-w`）读钥匙串里 agy 登录项的元数据，不读密码；读 `~/.gemini` 下 agy 的登录文件，在本机解析 `id_token` 得到邮箱，用来显示当前账号。SSH 主机上把那台主机自己 `~/.gemini` 的登录复制进 BaoCode 独立的 agy 目录，不跨机器。
 
-### 待加进白名单的条目
+### 加进白名单的条目
 
 | 条目 | 实际做什么 | 连到哪里 |
 | --- | --- | --- |
@@ -213,7 +216,7 @@ SSH 主机上：远程服务端先在主机上直接下载（短超时探测）�
 
 `lib/models/model_icons.dart` 里还写了 `antigravity.google`，只用来认出用随包的 Antigravity 图标（`assets/provider_logos/antigravity.png`），不去取它的站点图标。
 
-评审通过后要同时改上面的规则：规则 4 的“自动下载的东西只有 Claude Code CLI”加上 agy（只在用户点安装或确认时下载，但打开设置页会自动查版本），“目前允许的全部外联”表加上这几行。Antigravity 作为模型上游，对话内容发给 Google，和其他上游一样要公司批准才能用。
+评审时一并改了上面的规则：规则 4 的自动下载加上 agy（只在用户点安装或确认时下载，但打开设置页会自动查版本），“目前允许的全部外联”表加上了这几行。Antigravity 作为模型上游，对话内容发给 Google，和其他上游一样要公司批准才能用。
 
 ## 随包携带的 BaoCode Bash
 

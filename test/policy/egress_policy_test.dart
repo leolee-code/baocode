@@ -207,6 +207,12 @@ void main() {
       'lib/models/proxy/watched_socket.dart',
       'lib/models/magpie_io.dart',
       'lib/remote/port_forwards.dart',
+      // Signing in to Antigravity on an SSH host: the browser's OAuth
+      // callback on 127.0.0.1, passed over the SSH connection.
+      'lib/remote/remote_oauth_bridge.dart',
+      // BaoCode's own MCP tools offered to Antigravity's CLI, on
+      // 127.0.0.1 at a path of a random token.
+      'packages/bao_remote/lib/src/acp/mcp_http_server.dart',
       // A picture a markdown file or a stash links to, shown.
       'lib/ide/markdown/markdown_preview.dart',
       'lib/stash/stash_editor.dart',
@@ -246,6 +252,10 @@ void main() {
       'packages/bao_agent/lib/src/tools/web_tools.dart',
       // Claude Code's own releases (downloads.claude.ai), checked.
       'packages/bao_remote/lib/src/claude/claude_release.dart',
+      // Antigravity CLI's releases (Google's feed and storage), checked:
+      // from this machine, or from an SSH host's server.
+      'packages/bao_remote/lib/src/acp/agy_release.dart',
+      'packages/bao_remote/lib/src/server/server_agy.dart',
       // A remote host's server, over the user's ssh: loopback on each end.
       'packages/bao_remote/lib/src/client/remote_client.dart',
       // On Windows, through `ssh -D 127.0.0.1:<port>` to the remote
@@ -289,6 +299,11 @@ void main() {
       'api.openai.com',
       'auth.openai.com',
       'chatgpt.com',
+      // Antigravity CLI's release feed and builds; Google's sign-in, only
+      // recognized in what the CLI prints, opened by the user's browser.
+      'antigravity-cli-auto-updater-974169037036.us-central1.run.app',
+      'storage.googleapis.com',
+      'accounts.google.com',
       // The user's GitHub and GitLab accounts.
       'github.com',
       'www.github.com',
