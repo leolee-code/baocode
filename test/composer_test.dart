@@ -549,16 +549,22 @@ void main() {
       final caretBox = tester.renderObject<RenderBox>(
         find.byType(ComposerCaret),
       );
-      // Its line's box, as high as its highest glyph; an empty one's, the
-      // caret's.
+      // Its line's box, as high as its highest glyph, as the editor
+      // measures it: an empty line shows a zero-width space, whose box
+      // that is (not the caret's full height: the two part with a font
+      // other than the tests' own, such as macOS's on a Mac).
       var line = paragraph.getFullHeightForCaret(TextPosition(offset: offset));
       var top = paragraph
           .getOffsetForCaret(TextPosition(offset: offset), Rect.zero)
           .dy;
-      if (offset > 0) {
+      final shown = paragraph.text.toPlainText();
+      if (shown.isNotEmpty) {
         final box = paragraph
             .getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: offset),
+              TextSelection(
+                baseOffset: 0,
+                extentOffset: offset > 0 ? offset : shown.length,
+              ),
               boxHeightStyle: ui.BoxHeightStyle.max,
             )
             .first;

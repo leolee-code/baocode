@@ -291,7 +291,8 @@ void main() {
     expect(transcript.length, 4);
   });
 
-  test('a turn done is timed on its message; a stopped one is not', () {
+  test('a turn done is timed on its message; a stopped one too, marked '
+      'stopped', () {
     const worked = Duration(minutes: 4, seconds: 32);
     Duration? workedOn(Transcript transcript) =>
         (transcript.itemAt(0) as UserMessageItem).worked;
@@ -306,7 +307,10 @@ void main() {
       ..apply(const TurnStarted(1, 'u'))
       ..apply(const ItemUpserted(2, 'u', UserMessageItem(text: 'hi')))
       ..apply(const TurnEnded(3, 'u', interrupted: true, worked: worked));
-    expect(workedOn(stopped), isNull);
+    // Timed to where it stopped, so that its work folds (b79433ef).
+    expect(workedOn(stopped), worked);
+    expect((stopped.itemAt(0) as UserMessageItem).stopped, isTrue);
+    expect((done.itemAt(0) as UserMessageItem).stopped, isFalse);
   });
 
   test('tasks are replaced whole', () {

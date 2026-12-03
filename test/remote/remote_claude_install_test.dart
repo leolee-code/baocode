@@ -14,6 +14,7 @@ import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/remote/remote_binaries.dart';
 import 'package:baocode/remote/remote_claude.dart';
 import 'package:baocode/remote/remote_claude_install.dart';
+import 'package:baocode/remote/remote_host_settings.dart';
 import 'package:baocode/remote/remote_location.dart';
 import 'package:baocode/remote/remote_status.dart';
 import 'package:baocode/remote/ssh_host.dart';
@@ -37,6 +38,7 @@ void main() {
   late SshHosts hosts;
   late _FakeReleases releases;
   final previous = SshHosts.instance;
+  final previousSettings = RemoteHostSettings.instance;
 
   setUp(() async {
     // The CLI's install: the CLI asked for.
@@ -47,6 +49,11 @@ void main() {
     dataDir = Directory.systemTemp.createTempSync('baocode-install-data-');
     home = Directory.systemTemp.createTempSync('baocode-install-home-');
     marks = Directory(p.join(home.path, 'marks'))..createSync();
+    // The host's core is its own setting (Automatic installs nothing):
+    // the CLI picked for it.
+    RemoteHostSettings.instance = RemoteHostSettings(
+      file: p.join(dataDir.path, 'remote-hosts.json'),
+    )..setCore('dev', SshCore.cli);
     final project = Directory(p.join(home.path, 'project'))..createSync();
     root = project.resolveSymbolicLinksSync();
     connector = MemoryConnector(dataDir.path);
@@ -69,6 +76,7 @@ void main() {
   tearDown(() async {
     await hosts.closeAll();
     SshHosts.instance = previous;
+    RemoteHostSettings.instance = previousSettings;
     ClaudeRelease.baseOverride = null;
     CliLocator.candidatesOverride = null;
     CliLocator.use(null);

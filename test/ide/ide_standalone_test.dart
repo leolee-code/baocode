@@ -538,11 +538,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(thread.archived, isTrue);
 
-    // Delete: confirmed, the agent goes.
+    // Delete: at once, a moment left to undo it (#1317), then it goes.
     await openMenu(thread);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete').last);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.pump(Workspace.deleteDelay);
     await tester.pumpAndSettle();
     expect(workspace.threads, isNot(contains(thread)));
   });

@@ -230,6 +230,9 @@ void main() {
     expect(session.queued, isEmpty);
     expect(find.byType(QueuePanel), findsNothing);
     expect(session.isStreaming, isTrue);
+    // Its turn done, and what the usage ledger tells settled.
+    cli.push({'type': 'result', 'subtype': 'success', 'is_error': false});
+    await tester.pump(const Duration(milliseconds: 300));
   });
 
   testWidgets('messages sent while the agent works wait over the composer, '
@@ -844,6 +847,9 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Its turn done, and what the usage ledger tells settled.
+    cli.push({'type': 'result', 'subtype': 'success', 'is_error': false});
+    await tester.pump(const Duration(milliseconds: 300));
   });
 
   testWidgets(

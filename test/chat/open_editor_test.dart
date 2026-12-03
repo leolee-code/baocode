@@ -140,5 +140,8 @@ void main() {
         {'type': 'text', 'text': 'elsewhere'},
       ],
     });
+    // Its turn done, and what the usage ledger tells settled.
+    cli.push({'type': 'result', 'subtype': 'success', 'is_error': false});
+    await tester.pump(const Duration(milliseconds: 300));
   });
 }
