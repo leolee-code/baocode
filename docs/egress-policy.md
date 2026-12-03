@@ -178,6 +178,43 @@
 - Antigravity（上游 #1209 起的第二个内核，经 ACP 运行 Google 的 agy CLI）本分支一直没有，所以 #1405 之后它的 10 个修复也合不进来，要先移植整个内核（上游有 66 个提交碰过它）。上游的实现会**从 Google 的发布源下载和更新 agy CLI**（`antigravity-cli-auto-updater-….run.app` 的清单、`storage.googleapis.com` 的构建，校验 SHA-512；远程项目在本机下载后上传），在 macOS 上用 `/usr/bin/security` 读钥匙串里 agy 登录项的元数据（不读密码），对话内容发往 Google。这和上面“自动下载的东西只有 Claude Code CLI”一条冲突，合入前要单独评审。
 - 远程屏幕、手机连接、推荐上游、发版和官网的提交，以及等决定的 #1310、#1483。
 
+## 移植上游的 Antigravity（ACP 内核）
+
+分支 `merge/upstream-antigravity`（在 `merge/upstream-2026-12-03` 之上）移植了上游的 Antigravity 内核：应用经 ACP（Agent Client Protocol）驱动 Google 官方的 Antigravity CLI（`agy`），把它当作一种上游协议“Antigravity ACP”（设置 → 模型 → 添加上游 → 协议）。上游有 66 个提交碰过它，很多夹着本仓库已删的模块，所以没有逐个 cherry-pick，而是取上游最新的 Antigravity 文件，再把接入点逐段移植进共享代码（内核、translator、会话、模型设置、远程启动）。**本节等人工评审，下面的条目还没加进白名单，`test/policy` 目前会失败。**
+
+没移植的：
+
+- 上游 #1176“Antigravity 账号作为上游”：应用自己冒充 Antigravity 客户端（用它的 OAuth 客户端密钥），直接调用 Google 的内部接口 `cloudcode-pa.googleapis.com`，并改写系统提示里会被 Google 拦截的句子，绕过 Google 的检查。上游自己也已停止让新上游选它（理由是 Google 的条款不允许在其官方工具之外使用）。ACP 内核不依赖它。
+- Gemini 协议（#1354）、`@` 提到 swarm 成员（属于 Agent Teams 的提及功能）、网页步骤取站点图标（#1191）、机器人的 ACP 支持。
+- 上游给 `packages/bao_remote` 加的开发依赖 `test`：没加，那 4 个测试移到了 `test/remote/acp/`，改用 `flutter_test`，`pubspec.lock` 不变。
+
+### 外联
+
+| 对象 | 什么时候 | 发什么 |
+| --- | --- | --- |
+| `antigravity-cli-auto-updater-974169037036.us-central1.run.app`（agy 的发布清单） | 打开 Antigravity 上游的设置页时自动查一次最新版本；用户点安装、更新时 | 无用户数据（请求带平台名，如 `darwin_arm64`） |
+| `storage.googleapis.com/antigravity-public/antigravity-cli/` | 用户点安装或更新（本机），或在输入框上方的卡片里确认安装（SSH 主机） | 无用户数据。只接受这个前缀下的地址，按清单里的 SHA-512 校验 |
+| agy CLI 自己连的 Google 服务 | 会话用 Antigravity 的模型时 | 对话内容和代码（和其他模型上游一样）；登录走浏览器的 Google OAuth。agy 的自动更新由环境变量 `AGY_CLI_DISABLE_AUTO_UPDATE=true` 关掉。agy 是 Google 的二进制，它自己是否有统计无法从这里审计 |
+
+SSH 主机上：远程服务端先在主机上直接下载（短超时探测），连不上 Google 时由本机下载后经 SSH 上传。启动远程的 agy 时，应用把本机的代理设置传过去；代理在本机回环地址上时，经 `RemoteClient.forward` 反向转发到远程主机（`lib/remote/remote_proxy.dart`），也就是**远程主机上 agy 的流量会经本机的代理出去**。
+
+只读本机、不发出的：在 macOS 上用 `/usr/bin/security find-generic-password -s gemini -a antigravity`（不带 `-w`）读钥匙串里 agy 登录项的元数据，不读密码；读 `~/.gemini` 下 agy 的登录文件，在本机解析 `id_token` 得到邮箱，用来显示当前账号。SSH 主机上把那台主机自己 `~/.gemini` 的登录复制进 BaoCode 独立的 agy 目录，不跨机器。
+
+### 待加进白名单的条目
+
+| 条目 | 实际做什么 | 连到哪里 |
+| --- | --- | --- |
+| 联网文件 `packages/bao_remote/lib/src/acp/agy_release.dart` | 取 agy 的发布清单、下载构建并校验 | 上面两个 Google 地址 |
+| 联网文件 `packages/bao_remote/lib/src/server/server_agy.dart` | 远程服务端在 SSH 主机上安装 agy（同上），按传来的代理环境变量设置 `findProxy` | 从 SSH 主机连上面两个 Google 地址 |
+| 联网文件 `packages/bao_remote/lib/src/acp/mcp_http_server.dart` | 在 `127.0.0.1` 的随机端口开 HTTP 服务，路径带随机令牌，把 BaoCode 的 SDK MCP 工具提供给 agy 调用 | 只限本机回环 |
+| 联网文件 `lib/remote/remote_oauth_bridge.dart` | 在 SSH 主机上登录 agy 时，本机绑定 `127.0.0.1:<agy 的 redirect_uri 端口>`，把浏览器的 OAuth 回调经 SSH 连接转给远程主机的回环端口 | 只限本机回环；内容到用户自己的 SSH 主机 |
+| 域名 `accounts.google.com` | `remote_oauth_bridge.dart` 用它认出 agy 打印的登录网址，交给用户的浏览器打开；应用不连它 | 无 |
+| 域名 `antigravity-cli-auto-updater-974169037036.us-central1.run.app`、`storage.googleapis.com` | 见上表 | 见上表 |
+
+`lib/models/model_icons.dart` 里还写了 `antigravity.google`，只用来认出用随包的 Antigravity 图标（`assets/provider_logos/antigravity.png`），不去取它的站点图标。
+
+评审通过后要同时改上面的规则：规则 4 的“自动下载的东西只有 Claude Code CLI”加上 agy（只在用户点安装或确认时下载，但打开设置页会自动查版本），“目前允许的全部外联”表加上这几行。Antigravity 作为模型上游，对话内容发给 Google，和其他上游一样要公司批准才能用。
+
 ## 随包携带的 BaoCode Bash
 
 Windows 安装包带有 BaoCode Bash（`bash\bash.exe`），agent 默认用它跑命令。它从 `third_party/bash-exe/` 的源码构建（上游 commit `b649c538`，git subtree 引入），应用**不下载它**。来源、构建和升级步骤见 `docs/bash-exe.md`。
