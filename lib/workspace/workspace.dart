@@ -2959,10 +2959,20 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   bool _autoDetectColorScheme = false;
 
   @override
+  String? get preferredLightColorTheme => _preferredLightColorTheme;
+  String? _preferredLightColorTheme;
+
+  @override
+  String? get preferredDarkColorTheme => _preferredDarkColorTheme;
+  String? _preferredDarkColorTheme;
+
+  @override
   Future<void> storeColorTheme({
     required String setting,
     String? data,
     bool autoDetectColorScheme = false,
+    String? preferredLightColorTheme,
+    String? preferredDarkColorTheme,
     bool cacheOnly = false,
   }) async {
     if (cacheOnly) {
@@ -2978,15 +2988,21 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       }
       return;
     }
+    final nextLight = preferredLightColorTheme ?? _preferredLightColorTheme;
+    final nextDark = preferredDarkColorTheme ?? _preferredDarkColorTheme;
     final old = (
       _colorTheme,
       _colorThemeData,
       _autoDetectColorScheme,
+      _preferredLightColorTheme,
+      _preferredDarkColorTheme,
       _colorThemeStored,
     );
     _colorTheme = setting;
     _colorThemeData = data;
     _autoDetectColorScheme = autoDetectColorScheme;
+    _preferredLightColorTheme = nextLight;
+    _preferredDarkColorTheme = nextDark;
     _colorThemeStored = true;
     try {
       // Not before what was kept is read: that would be written over.
@@ -2995,11 +3011,15 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     } catch (_) {
       if (_colorTheme == setting &&
           _colorThemeData == data &&
-          _autoDetectColorScheme == autoDetectColorScheme) {
+          _autoDetectColorScheme == autoDetectColorScheme &&
+          _preferredLightColorTheme == nextLight &&
+          _preferredDarkColorTheme == nextDark) {
         _colorTheme = old.$1;
         _colorThemeData = old.$2;
         _autoDetectColorScheme = old.$3;
-        _colorThemeStored = old.$4;
+        _preferredLightColorTheme = old.$4;
+        _preferredDarkColorTheme = old.$5;
+        _colorThemeStored = old.$6;
       }
       rethrow;
     }
@@ -3208,6 +3228,12 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       if (kept['colorThemeData'] case final String data) {
         _colorThemeData = data;
       }
+      if (kept['preferredLightColorTheme'] case final String light) {
+        _preferredLightColorTheme = light;
+      }
+      if (kept['preferredDarkColorTheme'] case final String dark) {
+        _preferredDarkColorTheme = dark;
+      }
     }
   }
 
@@ -3297,6 +3323,8 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       'colorTheme': ?_colorTheme,
       'colorThemeData': ?_colorThemeData,
       if (_autoDetectColorScheme) 'autoDetectColorScheme': true,
+      'preferredLightColorTheme': ?_preferredLightColorTheme,
+      'preferredDarkColorTheme': ?_preferredDarkColorTheme,
     });
   }
 
