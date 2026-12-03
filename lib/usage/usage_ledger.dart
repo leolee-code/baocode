@@ -402,8 +402,10 @@ class UsageLedger extends ChangeNotifier {
 
   /// Tells the listeners once for a burst: with subagents at work, calls
   /// begin, are kept and end many times a second, and each page told sums
-  /// its calls up again.
+  /// its calls up again. With no one listening, no one to tell: one who
+  /// listens later reads it as it is then.
   void _notifySoon() {
+    if (!hasListeners) return;
     _notify ??= Timer(const Duration(milliseconds: 250), () {
       _notify = null;
       notifyListeners();
