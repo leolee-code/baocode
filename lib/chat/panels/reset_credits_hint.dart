@@ -31,10 +31,21 @@ List<ResetCreditDay> resetCreditPlan(List<DateTime> expiries, DateTime now) {
   ]..sort();
   if (sorted.isEmpty) return const [];
   final today = dayOf(now);
-  final span = dayOf(sorted.last).difference(today).inDays;
+  // Counted and moved by the calendar, not by 24 hours: a day a clock goes
+  // back or on is not one.
+  final last = dayOf(sorted.last);
+  final span = DateTime.utc(
+    last.year,
+    last.month,
+    last.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
   final days = <DateTime, ({int count, DateTime deadline})>{};
   for (final (i, expiry) in sorted.indexed) {
-    final spread = today.add(Duration(days: i * (span + 1) ~/ sorted.length));
+    final spread = DateTime(
+      today.year,
+      today.month,
+      today.day + i * (span + 1) ~/ sorted.length,
+    );
     final due = dayOf(expiry);
     final day = due.isBefore(spread) ? due : spread;
     final known = days[day];
