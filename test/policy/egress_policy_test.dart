@@ -248,6 +248,9 @@ void main() {
       'packages/bao_remote/lib/src/claude/claude_release.dart',
       // A remote host's server, over the user's ssh: loopback on each end.
       'packages/bao_remote/lib/src/client/remote_client.dart',
+      // On Windows, through `ssh -D 127.0.0.1:<port>` to the remote
+      // server's loopback port (upstream #1412).
+      'packages/bao_remote/lib/src/client/ssh_launcher.dart',
       'packages/bao_remote/lib/src/server/server_cli.dart',
       'packages/bao_remote/lib/src/server/server_session.dart',
       'packages/bao_remote/lib/src/server/server_tcp.dart',
