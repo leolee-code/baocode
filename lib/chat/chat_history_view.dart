@@ -514,7 +514,9 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
       images: images,
       root: localRoot,
     );
-    final body = item.fromAgent == null ? encoded : '${item.fromAgent}: $encoded';
+    final body = item.fromAgent == null
+        ? encoded
+        : '${item.fromAgent}: $encoded';
     final l10n = context.l10n;
     return [
       if (row.work case StepFold(:final worked?) && final fold)
@@ -4222,7 +4224,16 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
                   top: 0,
                   left: _gutter,
                   right: _gutter,
-                  child: _inset > 0 ? _OverRail(child: _findBar()) : _findBar(),
+                  // In the overlay only while it shows: one kept there for
+                  // nothing puts its semantics node in the update where the
+                  // chat first shows, before the node it is read under,
+                  // which the desktop engines' accessibility tree rejects.
+                  child: ListenableBuilder(
+                    listenable: _find,
+                    builder: (context, _) => _inset > 0 && _find.visible
+                        ? _OverRail(child: _findBar())
+                        : _findBar(),
+                  ),
                 ),
               ],
             ),
