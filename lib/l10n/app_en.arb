@@ -9304,5 +9304,262 @@
   "termCopyOnSelection": "Copy on Selection",
   "@termCopyOnSelection": {
     "description": "Terminal context menu toggle for copying selected text automatically."
+  },
+  "noticeAccountSwitch": "{target} account switched to {account}",
+  "@noticeAccountSwitch": {
+    "description": "Shown on the inline divider when a runtime switches accounts mid-conversation (e.g. remote SSH Antigravity account switch), with a masked email.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeAccountSwitchUnknown": "{target} account switched",
+  "@noticeAccountSwitchUnknown": {
+    "description": "Shown on the inline divider when a runtime switches accounts mid-conversation without a known email.",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "agyCli": "Antigravity ACP",
+  "agyProtocolDescription": "BaoCode drives the Antigravity CLI on this machine over ACP, the Agent Client Protocol: not through the local proxy.",
+  "agyCliDescription": "Google's own Antigravity CLI, which BaoCode installs and keeps up to date. BaoCode talks to it only over its official ACP, entirely within Google's ACP policy: no risk of an account ban.",
+  "agyVersion": "Version {version}",
+  "@agyVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agyNotInstalled": "Not installed",
+  "agyUpdateAvailable": "Version {version} is out",
+  "@agyUpdateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agyInstall": "Install",
+  "agyUpdate": "Update",
+  "agyInstalling": "Installing… {percent}%",
+  "@agyInstalling": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agyAccount": "Google Account",
+  "agyAccountDescription": "Signing in opens the browser. The sign-in is the terminal's agy's too: signing out signs it out as well.",
+  "agySignIn": "Sign In",
+  "agySignOut": "Sign Out",
+  "agySigningIn": "Waiting for the browser…",
+  "agyCheckingAccount": "Checking account…",
+  "agySignedIn": "Signed in: {count} models",
+  "@agySignedIn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agySignedInAs": "Signed in as {account} · {count} models",
+  "@agySignedInAs": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agyNotSignedIn": "Not signed in",
+  "agyQuotaTitle": "Plan usage",
+  "agyQuotaHowWeCheck": "How do we check usage?",
+  "agyQuotaHowWeCheckDetail": "BaoCode runs the official unmodified Antigravity CLI command to fetch your quota. It executes the CLI's built-in local /usage command with zero model calls or token cost, never reads your keychain or extracts OAuth tokens, and never calls undocumented internal APIs. Results are cached locally and refreshed only on demand when you click Refresh or open the context panel—no background polling.",
+  "agyQuotaNotChecked": "Quota has not been checked yet. Click Refresh to fetch.",
+  "agyQuotaChecking": "Checking quota…",
+  "agyRemoteInstallTitle": "Install Antigravity CLI on {host}",
+  "@agyRemoteInstallTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteInstallHint": "Antigravity CLI was not found on {host} (~103 MB). It tries a direct download on the host first, and falls back to downloading here (cached per platform) and uploading if unreachable.",
+  "@agyRemoteInstallHint": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteInstallingTitle": "Installing Antigravity CLI on {host}",
+  "@agyRemoteInstallingTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteInstallProbing": "Checking direct connection from {host}…",
+  "@agyRemoteInstallProbing": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteInstallDirect": "Downloading directly on {host}…",
+  "@agyRemoteInstallDirect": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteInstallDirectProgress": "Downloading directly on {host}… {percent}%",
+  "@agyRemoteInstallDirectProgress": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agyRemoteInstallLocal": "{host} could not reach Google directly. Downloading on this machine…",
+  "@agyRemoteInstallLocal": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteInstallLocalProgress": "{host} could not reach Google directly. Downloading on this machine… {percent}%",
+  "@agyRemoteInstallLocalProgress": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agyRemoteInstallUploading": "Transferring Antigravity CLI to {host}… {percent}%",
+  "@agyRemoteInstallUploading": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "agyRemoteSignInTitle": "Sign in to Antigravity on {host}",
+  "@agyRemoteSignInTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteSignInPrompt": "Antigravity CLI on {host} is not signed in yet. Open Google sign-in in your browser to continue.",
+  "@agyRemoteSignInPrompt": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteSignInPreparing": "Preparing Google sign-in link…",
+  "agyRemoteSignInWaitingBrowser": "Google sign-in has been opened in your browser. Waiting for authorization to finish…",
+  "agyRemoteSignInPasteHint": "Google sign-in has been opened in your browser. Complete authorization, then paste the authorization code or full callback URL below.",
+  "agyRemoteSignInStart": "Sign In in Browser",
+  "agyRemoteOpenLink": "Open Link",
+  "agyRemoteCopyLink": "Copy Link",
+  "agyRemoteLinkCopied": "Copied",
+  "agyRemoteCodePlaceholder": "Paste authorization code or callback URL",
+  "agyRemoteCodeSubmit": "Finish Sign In",
+  "agyRemoteErrorTitle": "Antigravity on {host} is unavailable",
+  "@agyRemoteErrorTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "agyRemoteRetry": "Retry",
+  "remoteStatusInstallingAgy": "{kind}: {host} (installing Antigravity CLI {percent}%)",
+  "@remoteStatusInstallingAgy": {
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "description": "How the host is reached: SSH, or WSL for a WSL distribution."
+      },
+      "host": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "remoteStatusInstallingAgyUnsized": "{kind}: {host} (installing Antigravity CLI...)",
+  "@remoteStatusInstallingAgyUnsized": {
+    "description": "The status bar while Antigravity CLI is installed on a host, its size not known yet (no percentage).",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "description": "How the host is reached: SSH, or WSL for a WSL distribution."
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteInstallingAgy": "Installing Antigravity CLI on {host}…",
+  "@remoteInstallingAgy": {
+    "description": "Shown while Antigravity CLI is installed on a remote host, size not known yet.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteInstallingAgyProgress": "Installing Antigravity CLI on {host}… {percent}%",
+  "@remoteInstallingAgyProgress": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "remoteUploadingAgy": "Sending Antigravity CLI to {host}… {percent}%",
+  "@remoteUploadingAgy": {
+    "description": "The host cannot download Antigravity CLI itself: this machine downloaded it and sends it over the SSH connection.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -13933,4 +13933,213 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get termCopyOnSelection => '选中时自动复制';
+
+  @override
+  String noticeAccountSwitch(String target, String account) {
+    return '$target 账号已切换为 $account';
+  }
+
+  @override
+  String noticeAccountSwitchUnknown(String target) {
+    return '$target 账号已切换';
+  }
+
+  @override
+  String get agyCli => 'Antigravity ACP';
+
+  @override
+  String get agyProtocolDescription =>
+      'BaoCode 通过 ACP（Agent Client Protocol）驱动本机的 Antigravity CLI，不经本地代理。';
+
+  @override
+  String get agyCliDescription =>
+      'Google 官方的 Antigravity CLI，由 BaoCode 安装并保持最新。BaoCode 只通过官方 ACP 和它通信，完全符合官方 ACP 策略，不会导致封号。';
+
+  @override
+  String agyVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get agyNotInstalled => '未安装';
+
+  @override
+  String agyUpdateAvailable(String version) {
+    return '有新版本 $version';
+  }
+
+  @override
+  String get agyInstall => '安装';
+
+  @override
+  String get agyUpdate => '更新';
+
+  @override
+  String agyInstalling(int percent) {
+    return '正在安装… $percent%';
+  }
+
+  @override
+  String get agyAccount => 'Google 账号';
+
+  @override
+  String get agyAccountDescription =>
+      '登录会打开浏览器。登录状态和终端里的 agy 共用：退出登录时终端那边也会退出。';
+
+  @override
+  String get agySignIn => '登录';
+
+  @override
+  String get agySignOut => '退出登录';
+
+  @override
+  String get agySigningIn => '等待浏览器完成登录…';
+
+  @override
+  String get agyCheckingAccount => '正在检查账号状态…';
+
+  @override
+  String agySignedIn(int count) {
+    return '已登录：$count 个模型';
+  }
+
+  @override
+  String agySignedInAs(String account, int count) {
+    return '已登录：$account · $count 个模型';
+  }
+
+  @override
+  String get agyNotSignedIn => '未登录';
+
+  @override
+  String get agyQuotaTitle => '套餐用量';
+
+  @override
+  String get agyQuotaHowWeCheck => '我们怎么查询的用量？';
+
+  @override
+  String get agyQuotaHowWeCheckDetail =>
+      'BaoCode 通过运行官方未修改的 Antigravity CLI 命令查询配额。该命令只执行 CLI 内置的本地 /usage 指令，不触发模型推理、不消耗 token；不会读取系统钥匙串或提取 OAuth 令牌，也不调用未公开的内部接口。查询结果会缓存在本地，仅在你点击刷新或打开上下文窗口面板时按需更新，不做后台轮询。';
+
+  @override
+  String get agyQuotaNotChecked => '尚未查询额度，点击刷新获取当前用量。';
+
+  @override
+  String get agyQuotaChecking => '正在获取额度…';
+
+  @override
+  String agyRemoteInstallTitle(String host) {
+    return '在 $host 上安装 Antigravity CLI';
+  }
+
+  @override
+  String agyRemoteInstallHint(String host) {
+    return '未在 $host 上检测到 Antigravity CLI（约 103 MB）。安装时会先尝试由服务器直连下载，无法直连时自动改为本机下载（同架构复用缓存）并分块上传。';
+  }
+
+  @override
+  String agyRemoteInstallingTitle(String host) {
+    return '正在 $host 上安装 Antigravity CLI';
+  }
+
+  @override
+  String agyRemoteInstallProbing(String host) {
+    return '正在探测 $host 直连下载…';
+  }
+
+  @override
+  String agyRemoteInstallDirect(String host) {
+    return '正在 $host 上直连下载…';
+  }
+
+  @override
+  String agyRemoteInstallDirectProgress(String host, int percent) {
+    return '正在 $host 上直连下载… $percent%';
+  }
+
+  @override
+  String agyRemoteInstallLocal(String host) {
+    return '$host 无法直连 Google，正在本机下载…';
+  }
+
+  @override
+  String agyRemoteInstallLocalProgress(String host, int percent) {
+    return '$host 无法直连 Google，正在本机下载… $percent%';
+  }
+
+  @override
+  String agyRemoteInstallUploading(String host, int percent) {
+    return '正在将 Antigravity CLI 传到 $host… $percent%';
+  }
+
+  @override
+  String agyRemoteSignInTitle(String host) {
+    return '在 $host 上登录 Antigravity';
+  }
+
+  @override
+  String agyRemoteSignInPrompt(String host) {
+    return '$host 上的 Antigravity CLI 尚未登录。在浏览器中完成 Google 授权后即可继续对话。';
+  }
+
+  @override
+  String get agyRemoteSignInPreparing => '正在准备 Google 登录链接…';
+
+  @override
+  String get agyRemoteSignInWaitingBrowser => '已在浏览器中打开 Google 登录页，等待授权完成…';
+
+  @override
+  String get agyRemoteSignInPasteHint =>
+      '已在浏览器中打开 Google 登录页。完成授权后，请将页面显示的授权码或完整回调链接粘贴到下方。';
+
+  @override
+  String get agyRemoteSignInStart => '去浏览器登录';
+
+  @override
+  String get agyRemoteOpenLink => '打开链接';
+
+  @override
+  String get agyRemoteCopyLink => '复制链接';
+
+  @override
+  String get agyRemoteLinkCopied => '已复制';
+
+  @override
+  String get agyRemoteCodePlaceholder => '粘贴授权码或回调链接';
+
+  @override
+  String get agyRemoteCodeSubmit => '完成登录';
+
+  @override
+  String agyRemoteErrorTitle(String host) {
+    return '$host 上的 Antigravity 暂不可用';
+  }
+
+  @override
+  String get agyRemoteRetry => '重试';
+
+  @override
+  String remoteStatusInstallingAgy(String kind, String host, int percent) {
+    return '$kind: $host（正在安装 Antigravity CLI $percent%）';
+  }
+
+  @override
+  String remoteStatusInstallingAgyUnsized(String kind, String host) {
+    return '$kind: $host（正在安装 Antigravity CLI...）';
+  }
+
+  @override
+  String remoteInstallingAgy(String host) {
+    return '正在 $host 上安装 Antigravity CLI…';
+  }
+
+  @override
+  String remoteInstallingAgyProgress(String host, int percent) {
+    return '正在 $host 上安装 Antigravity CLI… $percent%';
+  }
+
+  @override
+  String remoteUploadingAgy(String host, int percent) {
+    return '正在把 Antigravity CLI 传到 $host… $percent%';
+  }
 }

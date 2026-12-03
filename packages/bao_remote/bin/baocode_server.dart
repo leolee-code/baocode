@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:bao_agent/bao_agent.dart' show runAgentCommandLine;
 import 'package:bao_remote/server.dart';
+import 'package:path/path.dart' as p;
 
 /// The app's version the server came with (`-Dbaocode.version=…`).
 const _version = String.fromEnvironment('baocode.version');
@@ -44,6 +45,18 @@ Future<void> main(List<String> arguments) async {
       ),
     );
   }
+  if (arguments.firstOrNull == ServerAgy.agyCommand) {
+    exit(
+      await runAgyCommandLine(
+        arguments.sublist(1),
+        input: stdin,
+        output: stdout,
+        errors: stderr,
+        cwd: Directory.current.path,
+        environment: Platform.environment,
+      ),
+    );
+  }
   if (arguments.firstOrNull == ServerCli.cliArgument) {
     final code = await runCodeCommand(
       arguments.sublist(1),
@@ -57,11 +70,17 @@ Future<void> main(List<String> arguments) async {
       Platform.environment['HOME'] ??
       Platform.environment['USERPROFILE'] ??
       Directory.current.path;
+  final defaultDataDir = p.join(home, '.baocode-server', 'data');
   final at = arguments.indexOf('--data');
   final dataDir = at >= 0 && at + 1 < arguments.length
       ? arguments[at + 1]
-      : '$home/.baocode-server/data';
+      : defaultDataDir;
   Directory(dataDir).createSync(recursive: true);
+  final agyRoot = resolveSharedAgyRoot(
+    serverDataDir: dataDir,
+    defaultServerDataDir: defaultDataDir,
+    environment: Platform.environment,
+  );
   // A key Claude Code is given stays in memory where there is a place for
   // it, not on disk. A session's daemon outlives the login, whose
   // XDG_RUNTIME_DIR systemd removes as the last connection goes: /dev/shm.
@@ -108,6 +127,7 @@ Future<void> main(List<String> arguments) async {
                   serve: (peer) => RemoteServer(
                     peer,
                     dataDir: dataDir,
+                    agyRoot: agyRoot,
                     version: _version,
                     cliExecutable: _cliExecutable,
                     log: say,
@@ -159,6 +179,7 @@ Future<void> main(List<String> arguments) async {
         serve: (peer) => RemoteServer(
           peer,
           dataDir: dataDir,
+          agyRoot: agyRoot,
           version: _version,
           cliExecutable: _cliExecutable,
           log: (message) => stderr.writeln('baocode-server: $message'),
@@ -175,6 +196,7 @@ Future<void> main(List<String> arguments) async {
   final server = RemoteServer(
     peer,
     dataDir: dataDir,
+    agyRoot: agyRoot,
     version: _version,
     cliExecutable: _cliExecutable,
     log: log,

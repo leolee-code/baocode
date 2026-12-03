@@ -14740,4 +14740,216 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termCopyOnSelection => 'Copy on Selection';
+
+  @override
+  String noticeAccountSwitch(String target, String account) {
+    return '$target account switched to $account';
+  }
+
+  @override
+  String noticeAccountSwitchUnknown(String target) {
+    return '$target account switched';
+  }
+
+  @override
+  String get agyCli => 'Antigravity ACP';
+
+  @override
+  String get agyProtocolDescription =>
+      'BaoCode drives the Antigravity CLI on this machine over ACP, the Agent Client Protocol: not through the local proxy.';
+
+  @override
+  String get agyCliDescription =>
+      'Google\'s own Antigravity CLI, which BaoCode installs and keeps up to date. BaoCode talks to it only over its official ACP, entirely within Google\'s ACP policy: no risk of an account ban.';
+
+  @override
+  String agyVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get agyNotInstalled => 'Not installed';
+
+  @override
+  String agyUpdateAvailable(String version) {
+    return 'Version $version is out';
+  }
+
+  @override
+  String get agyInstall => 'Install';
+
+  @override
+  String get agyUpdate => 'Update';
+
+  @override
+  String agyInstalling(int percent) {
+    return 'Installing… $percent%';
+  }
+
+  @override
+  String get agyAccount => 'Google Account';
+
+  @override
+  String get agyAccountDescription =>
+      'Signing in opens the browser. The sign-in is the terminal\'s agy\'s too: signing out signs it out as well.';
+
+  @override
+  String get agySignIn => 'Sign In';
+
+  @override
+  String get agySignOut => 'Sign Out';
+
+  @override
+  String get agySigningIn => 'Waiting for the browser…';
+
+  @override
+  String get agyCheckingAccount => 'Checking account…';
+
+  @override
+  String agySignedIn(int count) {
+    return 'Signed in: $count models';
+  }
+
+  @override
+  String agySignedInAs(String account, int count) {
+    return 'Signed in as $account · $count models';
+  }
+
+  @override
+  String get agyNotSignedIn => 'Not signed in';
+
+  @override
+  String get agyQuotaTitle => 'Plan usage';
+
+  @override
+  String get agyQuotaHowWeCheck => 'How do we check usage?';
+
+  @override
+  String get agyQuotaHowWeCheckDetail =>
+      'BaoCode runs the official unmodified Antigravity CLI command to fetch your quota. It executes the CLI\'s built-in local /usage command with zero model calls or token cost, never reads your keychain or extracts OAuth tokens, and never calls undocumented internal APIs. Results are cached locally and refreshed only on demand when you click Refresh or open the context panel—no background polling.';
+
+  @override
+  String get agyQuotaNotChecked =>
+      'Quota has not been checked yet. Click Refresh to fetch.';
+
+  @override
+  String get agyQuotaChecking => 'Checking quota…';
+
+  @override
+  String agyRemoteInstallTitle(String host) {
+    return 'Install Antigravity CLI on $host';
+  }
+
+  @override
+  String agyRemoteInstallHint(String host) {
+    return 'Antigravity CLI was not found on $host (~103 MB). It tries a direct download on the host first, and falls back to downloading here (cached per platform) and uploading if unreachable.';
+  }
+
+  @override
+  String agyRemoteInstallingTitle(String host) {
+    return 'Installing Antigravity CLI on $host';
+  }
+
+  @override
+  String agyRemoteInstallProbing(String host) {
+    return 'Checking direct connection from $host…';
+  }
+
+  @override
+  String agyRemoteInstallDirect(String host) {
+    return 'Downloading directly on $host…';
+  }
+
+  @override
+  String agyRemoteInstallDirectProgress(String host, int percent) {
+    return 'Downloading directly on $host… $percent%';
+  }
+
+  @override
+  String agyRemoteInstallLocal(String host) {
+    return '$host could not reach Google directly. Downloading on this machine…';
+  }
+
+  @override
+  String agyRemoteInstallLocalProgress(String host, int percent) {
+    return '$host could not reach Google directly. Downloading on this machine… $percent%';
+  }
+
+  @override
+  String agyRemoteInstallUploading(String host, int percent) {
+    return 'Transferring Antigravity CLI to $host… $percent%';
+  }
+
+  @override
+  String agyRemoteSignInTitle(String host) {
+    return 'Sign in to Antigravity on $host';
+  }
+
+  @override
+  String agyRemoteSignInPrompt(String host) {
+    return 'Antigravity CLI on $host is not signed in yet. Open Google sign-in in your browser to continue.';
+  }
+
+  @override
+  String get agyRemoteSignInPreparing => 'Preparing Google sign-in link…';
+
+  @override
+  String get agyRemoteSignInWaitingBrowser =>
+      'Google sign-in has been opened in your browser. Waiting for authorization to finish…';
+
+  @override
+  String get agyRemoteSignInPasteHint =>
+      'Google sign-in has been opened in your browser. Complete authorization, then paste the authorization code or full callback URL below.';
+
+  @override
+  String get agyRemoteSignInStart => 'Sign In in Browser';
+
+  @override
+  String get agyRemoteOpenLink => 'Open Link';
+
+  @override
+  String get agyRemoteCopyLink => 'Copy Link';
+
+  @override
+  String get agyRemoteLinkCopied => 'Copied';
+
+  @override
+  String get agyRemoteCodePlaceholder =>
+      'Paste authorization code or callback URL';
+
+  @override
+  String get agyRemoteCodeSubmit => 'Finish Sign In';
+
+  @override
+  String agyRemoteErrorTitle(String host) {
+    return 'Antigravity on $host is unavailable';
+  }
+
+  @override
+  String get agyRemoteRetry => 'Retry';
+
+  @override
+  String remoteStatusInstallingAgy(String kind, String host, int percent) {
+    return '$kind: $host (installing Antigravity CLI $percent%)';
+  }
+
+  @override
+  String remoteStatusInstallingAgyUnsized(String kind, String host) {
+    return '$kind: $host (installing Antigravity CLI...)';
+  }
+
+  @override
+  String remoteInstallingAgy(String host) {
+    return 'Installing Antigravity CLI on $host…';
+  }
+
+  @override
+  String remoteInstallingAgyProgress(String host, int percent) {
+    return 'Installing Antigravity CLI on $host… $percent%';
+  }
+
+  @override
+  String remoteUploadingAgy(String host, int percent) {
+    return 'Sending Antigravity CLI to $host… $percent%';
+  }
 }

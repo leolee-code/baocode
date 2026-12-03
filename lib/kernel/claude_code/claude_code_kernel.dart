@@ -17,13 +17,26 @@ import '../../models/model_provider.dart';
 import '../../models/model_providers.dart';
 import '../../models/model_runtime.dart';
 import '../../remote/port_forwards.dart';
+import '../../remote/remote_agy.dart' show RemoteAgySetups;
 import '../../remote/remote_claude.dart' show remoteCoreOf;
 import '../../remote/remote_location.dart';
+import '../../remote/ssh_host.dart' show SshHosts;
 import '../../settings/user_settings.dart';
+import '../../swarm/swarm_model.dart';
+import '../../swarm/swarm_watcher.dart';
+import '../../usage/agy_usage_meter.dart';
 import '../../usage/claude_usage_meter.dart';
 import '../../usage/usage_ledger.dart';
 import '../../workspace/editor_launcher.dart' show openExternal;
 import '../agent_kernel.dart';
+import '../antigravity/agy_runtime.dart'
+    show
+        AgyQuota,
+        AgyRuntime,
+        agyLocalBrainDir,
+        agyLocalQuotaUpdates,
+        isAgySignInRequired,
+        maskEmail;
 import '../commit_attribution.dart';
 import '../extension_switches.dart';
 import '../kernel_event.dart';
@@ -214,10 +227,17 @@ class ClaudeCodeKernel
     // A provider's model goes by what was picked for it, else its own
     // (#914): a session resumed on one, on the context it had; a new one
     // not on the context another model was last on.
-    if ((_context.resume, _model, _window)
-        case (_?, final model?, final window?)
-        when _providers.resolve(model) != null) {
-      _pickedWindows[model] = window;
+    // Antigravity ACP manages its own context window and ignores picked
+    // values.
+    if ((_context.resume, _model, _window) case (
+      _?,
+      final model?,
+      final window?,
+    )) {
+      if (_providers.resolve(model) case (final provider, final info)
+          when provider.protocolOf(info) != ProviderProtocol.agy) {
+        _pickedWindows[model] = window;
+      }
     }
     Future<ClaudeHistoryPage> wholePage(
       SessionRecord session, {
@@ -301,6 +321,20 @@ class ClaudeCodeKernel
   /// cut so; see [ClaudeTranslator.head]): the turn the page before it ends
   /// with goes on past it, and is timed to where it ends.
   ({DateTime? until, bool stopped})? _readHead;
+
+  /// Restored Antigravity swarm snapshot for history pagination: cached on
+  /// first discovery so [loadEarlier] interleaves earlier pages' board posts
+  /// and populates earlier worker cards in place.
+  SwarmSnapshot? _restoredSwarm;
+
+  /// Earliest entry UTC timestamp loaded so far, used as the upper bound when
+  /// interleaving swarm board posts into an earlier page.
+  DateTime? _replayedEarliestUtc;
+
+  /// Swarm board post sequences and worker card ids already emitted across
+  /// replayed history pages, preventing duplicates across page boundaries.
+  final Set<int> _replayedSwarmSeqs = {};
+  final Set<String> _replayedSwarmWorkers = {};
 
   /// Ordered `(promptId, kernelId)` history of turns observed (replayed or
   /// sent) in this conversation, oldest first: detects live kernel switches
@@ -690,8 +724,12 @@ class ClaudeCodeKernel
       // Through the proxy, the effort goes with the model's name; to
       // Anthropic's API, as Claude Code's own, if it is one of its.
       final direct = custom == null || !custom.$1.protocolOf(custom.$2).proxied;
+      // Antigravity's: on its CLI, which needs no environment of ours.
+      final agy =
+          custom != null &&
+          custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy;
       Map<String, String>? env;
-      if ((custom, model) case ((final provider, _), final model?)) {
+      if ((custom, model) case ((final provider, _), final model?) when !agy) {
         try {
           env = {
             // The window picked, as the model's own: else the CLI holds
@@ -725,7 +763,9 @@ class ClaudeCodeKernel
           // Plan is entered once started.
           permissionMode: _cliMode = _cliApproval,
           autoModeDuringPlan: _planReviewed = _reviewsPlan,
-          effort: direct && (custom == null || _cliEfforts.contains(effort))
+          effort:
+              agy ||
+                  (direct && (custom == null || _cliEfforts.contains(effort)))
               ? effort
               : null,
           thinking: custom != null && direct && effort == 'none' ? false : null,
@@ -733,6 +773,7 @@ class ClaudeCodeKernel
           switches: _appliedSwitches,
           attribution: CommitAttribution.current(),
           env: env,
+          agy: agy,
           directories: [...?workspace?.folders, ...?workspace?.reaches],
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
           // Long pastes are kept on this machine: only its agent reads them.
@@ -766,23 +807,33 @@ class ClaudeCodeKernel
       }
       _transport = transport;
       // Share the request merger; custom providers record their calls already.
-      _usage = custom == null
-          ? ClaudeUsageMeter(
-              record: (call, {trace}) =>
-                  UsageLedger.current.record(call, trace: trace),
-              tracing: () => UsageLedger.current.trace,
-              underway: (key, progress) => progress == null
-                  ? UsageLedger.current.end(key)
-                  : UsageLedger.current.begin(key, progress),
-              makeup: () => _shownDetail,
-              session: () => _sessionId,
-              providerName: 'Claude Code',
-              quota: () => _quota,
-            )
-          : ClaudeUsageMeter(
-              record: (call, {trace}) {},
-              session: () => _sessionId,
-            );
+      _usage = switch (custom) {
+        // The CLI's calls are not through the proxy: kept a turn each.
+        (final provider, _) when agy => AgyUsageMeter(
+          record: (call, {trace}) => UsageLedger.current.record(call),
+          session: () => _sessionId,
+          provider: provider.id,
+          providerName: provider.name,
+          effort: effort,
+        ),
+        null => ClaudeUsageMeter(
+          record: (call, {trace}) =>
+              UsageLedger.current.record(call, trace: trace),
+          tracing: () => UsageLedger.current.trace,
+          underway: (key, progress) => progress == null
+              ? UsageLedger.current.end(key)
+              : UsageLedger.current.begin(key, progress),
+          makeup: () => _shownDetail,
+          session: () => _sessionId,
+          providerName: 'Claude Code',
+          quota: () => _quota,
+        ),
+        // Its provider records its calls already, through the proxy.
+        _ => ClaudeUsageMeter(
+          record: (call, {trace}) {},
+          session: () => _sessionId,
+        ),
+      };
       final control = _control = ControlChannel(transport.write);
       _subscription = transport.messages.listen(_receive);
       _applyInitialize(
@@ -1494,7 +1545,7 @@ class ClaudeCodeKernel
           _toldContext = null;
           _resultsReading++;
           _resultsKnown = _resultsKnown && _results.rewind(itemId);
-          unawaited(_refreshContext());
+          unawaited(_refreshContext(completed: _onAgy));
           rewound.complete(true);
         })
         .catchError((Object error) {
@@ -2134,7 +2185,13 @@ class ClaudeCodeKernel
           if (sent >= 0) {
             _sentTitles.removeRange(0, sent + 1);
           } else if (_pendingTitle == null) {
-            emit(SessionRenamed(nextSeq, title));
+            emit(
+              SessionRenamed(
+                nextSeq,
+                title,
+                automatic: message['automatic'] == true,
+              ),
+            );
           }
         }
       case 'system' when message['subtype'] == 'commands_changed':
@@ -2142,6 +2199,33 @@ class ClaudeCodeKernel
           commands: _commandsFrom(message['commands']),
         );
         emitInfoChanged();
+      case 'system' when message['subtype'] == 'swarm_update':
+        if (message['swarm'] case final Map<Object?, Object?> raw) {
+          final snapshot = SwarmSnapshot.fromJson(raw.cast<String, Object?>());
+          _translator.applySwarm(snapshot);
+          emit(SwarmReported(nextSeq, snapshot));
+        }
+      case 'system' when message['subtype'] == 'subagent_transcript':
+        if (message['tool_use_id'] case final String toolUseId
+            when toolUseId.isNotEmpty) {
+          final rawSteps = message['steps'] as List? ?? const [];
+          final steps = [
+            for (final raw in rawSteps)
+              if (raw is Map)
+                SwarmWorkerStep.fromJson(raw.cast<String, Object?>()),
+          ];
+          if (steps.isNotEmpty) {
+            _translator.applySubagentTranscript(toolUseId, steps);
+          }
+        }
+      case 'system' when message['subtype'] == 'context_usage':
+        if (message['usage'] case final Map<Object?, Object?> usage) {
+          _applyContextUsage(
+            usage.cast<String, Object?>(),
+            completed: true,
+            contextRequest: _usage?.mainContextRequest,
+          );
+        }
       case 'assistant':
         final told = _toldContext;
         if (_countRequest(message)) _reportStats();
@@ -2372,23 +2456,47 @@ class ClaudeCodeKernel
       turnCost = _cost! >= before ? _cost! - before : _cost;
       _reportStats();
     }
+    var agySignInNeeded = false;
     if (message['is_error'] == true && message['result'] is String) {
       final error = message['result'] as String;
       if (_limitResetsAt == null) _limitSaid(error);
       _accountsLimited();
       if (error.isNotEmpty) {
         final host = _remoteHost;
+        final agy = _launched?.agy ?? false;
+        final String noticeText;
+        if (agy && isAgySignInRequired(error)) {
+          agySignInNeeded = true;
+          if (host != null) {
+            RemoteAgySetups.instance.of(host).markNeedsSignIn();
+            final hint =
+                'Sign in to Antigravity on ${RemoteLocation.hostName(host)} '
+                'in the card above the input box.';
+            noticeText = error.contains('Settings → Models')
+                ? hint
+                : '$error\n\n$hint';
+          } else {
+            const hint =
+                'Sign in to Antigravity in Settings → Models → Antigravity.';
+            noticeText = error.contains('Settings → Models')
+                ? error
+                : '$error\n\n$hint';
+          }
+        } else if (!agy &&
+            _launchedProvider.isEmpty &&
+            host != null &&
+            _notLoggedIn(error)) {
+          // On a host over SSH running Claude Code's own login: what may be
+          // why, and what to do. Never on Antigravity or an upstream's.
+          noticeText = '$error\n\n${remoteLoginHint(host)}';
+        } else {
+          noticeText = error;
+        }
         emit(
           ItemUpserted(
             nextSeq,
             'error:${message['uuid'] ?? _turn}',
-            NoticeItem(
-              NoticeKind.error,
-              // On a host over SSH: what may be why, and what to do.
-              host != null && _notLoggedIn(error)
-                  ? '$error\n\n${remoteLoginHint(host)}'
-                  : error,
-            ),
+            NoticeItem(NoticeKind.error, noticeText),
           ),
         );
       }
@@ -2414,7 +2522,13 @@ class ClaudeCodeKernel
         _ => TurnUsage(costUsd: turnCost),
       },
     );
-    unawaited(_refreshContext(completed: _custom == null));
+    if (agySignInNeeded) {
+      // Drop the unauthenticated transport so the next turn after signing in
+      // starts a fresh process that picks up the new credentials.
+      release();
+    } else {
+      unawaited(_refreshContext(completed: _custom == null || _onAgy));
+    }
   }
 
   // --- Goal ------------------------------------------------------------------------
@@ -2666,8 +2780,69 @@ class ClaudeCodeKernel
     }
   }
 
+  static List<RateLimitWindow> _agyLimits = const [];
+  static LimitsState _agyLimitsState = LimitsState.idle;
+  static Future<void>? _fetchingAgyUsage;
+  static StreamSubscription<AgyQuota?>? _agyQuotaSub;
+
+  static void _ensureAgyQuotaSubscription() {
+    _agyQuotaSub ??= agyLocalQuotaUpdates.listen((quota) {
+      _agyLimits = quota == null ? const [] : agyQuotaToLimits(quota);
+      _agyLimitsState = LimitsState.idle;
+      _reportAll();
+    });
+  }
+
+  /// Converts an [AgyQuota] snapshot from `agy --print /usage --output-format json`
+  /// into [RateLimitWindow] rows for the context usage panel.
+  @visibleForTesting
+  static List<RateLimitWindow> agyQuotaToLimits(AgyQuota quota) {
+    String shortGroup(String name) => switch (name.toLowerCase().trim()) {
+      'gemini models' => 'Gemini',
+      'claude and gpt models' => 'Claude & GPT',
+      _ => name.trim(),
+    };
+    String shortWindow(String window, String fallback) =>
+        switch (window.toLowerCase().trim()) {
+          '5h' || 'five_hour' => '5-hour',
+          'weekly' || '7d' => 'Weekly',
+          'daily' || '24h' || '1d' => 'Daily',
+          final other when other.isNotEmpty => other,
+          _ => fallback,
+        };
+    return [
+      for (final group in quota.groups)
+        for (final bucket in group.buckets)
+          RateLimitWindow(
+            '${shortGroup(group.name)} · ${shortWindow(bucket.window, bucket.name)}',
+            bucket.usedFraction,
+            resetsAt: bucket.resetTime?.toLocal(),
+          ),
+    ];
+  }
+
+  static List<RateLimitWindow> get _currentAgyLimits {
+    _ensureAgyQuotaSubscription();
+    if (_agyLimits.isEmpty) {
+      final cached = AgyRuntime.local.cachedQuota;
+      if (cached != null && cached.isNotEmpty) {
+        _agyLimits = agyQuotaToLimits(cached);
+      }
+    }
+    return _agyLimits;
+  }
+
   @override
-  List<RateLimitWindow> get accountLimits => _limits;
+  List<RateLimitWindow> get accountLimits =>
+      _onAgy ? _currentAgyLimits : _limits;
+
+  @override
+  String? get usageAccount {
+    if (!_onAgy) return null;
+    final raw = AgyRuntime.local.signedInAccount?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    return maskEmail(raw);
+  }
 
   // The account's usage, asked for (as `/usage` does): no more than once in
   // [_usageFresh], and one request at a time for all sessions.
@@ -2676,6 +2851,7 @@ class ClaudeCodeKernel
   static LimitsState _limitsState = LimitsState.idle;
   static String? _limitsOffBy;
   static const _usageFresh = Duration(seconds: 30);
+  static const _agyUsageFresh = Duration(seconds: 60);
 
   /// How often, and how far apart, the usage is asked for while Claude
   /// Code has none to give: its own fetch of it may still be under way.
@@ -2691,17 +2867,66 @@ class ClaudeCodeKernel
     _usageFetchedAt = null;
     _limitsState = LimitsState.idle;
     _limitsOffBy = null;
+    _agyLimits = const [];
+    _agyLimitsState = LimitsState.idle;
   }
 
   @override
-  Future<void> refreshUsage() {
-    if (_usageFetchedAt case final at?
-        when DateTime.now().difference(at) < _usageFresh) {
+  Future<void> refreshUsage({bool force = false}) {
+    if (_onAgy) {
+      return _refreshAgyUsage(force: force);
+    }
+    if (!force &&
+        _usageFetchedAt != null &&
+        DateTime.now().difference(_usageFetchedAt!) < _usageFresh) {
       return Future.value();
     }
     return _fetchingUsage ??= _fetchUsage().whenComplete(
       () => _fetchingUsage = null,
     );
+  }
+
+  Future<void> _refreshAgyUsage({bool force = false}) {
+    _ensureAgyQuotaSubscription();
+    final cached = AgyRuntime.local.cachedQuota;
+    if (cached != null && cached.isNotEmpty) {
+      final converted = agyQuotaToLimits(cached);
+      if (_agyLimits.isEmpty) _agyLimits = converted;
+      if (!force &&
+          DateTime.now().difference(cached.fetchedAt) < _agyUsageFresh) {
+        _agyLimits = converted;
+        _setAgyLimitsState(LimitsState.idle);
+        _reportStats();
+        return Future.value();
+      }
+    }
+    _reportStats();
+    return _fetchingAgyUsage ??= _fetchAgyUsage(force: force)
+        .whenComplete(() => _fetchingAgyUsage = null);
+  }
+
+  Future<void> _fetchAgyUsage({required bool force}) async {
+    _setAgyLimitsState(LimitsState.checking);
+    try {
+      final fetched = await AgyRuntime.local.quota(refresh: force);
+      _agyLimits = agyQuotaToLimits(fetched);
+      _agyLimitsState = _agyLimits.isEmpty
+          ? LimitsState.unavailable
+          : LimitsState.idle;
+      _reportAll();
+    } on Exception {
+      // Keep any previously cached limits when a refresh fails; only report
+      // unavailable when nothing is known yet.
+      _setAgyLimitsState(
+        _agyLimits.isEmpty ? LimitsState.unavailable : LimitsState.idle,
+      );
+    }
+  }
+
+  static void _setAgyLimitsState(LimitsState state) {
+    if (_agyLimitsState == state) return;
+    _agyLimitsState = state;
+    _reportAll();
   }
 
   Future<void> _fetchUsage() async {
@@ -2805,9 +3030,10 @@ class ClaudeCodeKernel
       nextSeq,
       UsageStats(
         costUsd: _cost,
-        limits: _limits,
-        limitsState: _limitsState,
-        limitsOffBy: _limitsOffBy,
+        limits: _onAgy ? _currentAgyLimits : _limits,
+        limitsState: _onAgy ? _agyLimitsState : _limitsState,
+        limitsOffBy: _onAgy ? null : _limitsOffBy,
+        account: usageAccount,
         cache: switch (_requests[_lastRequest]) {
           final last? when _cachingModels.contains(_lastModel) => PromptCache(
             last: last,
@@ -2897,37 +3123,51 @@ class ClaudeCodeKernel
         'detail': 'full',
       }, const Duration(seconds: 60));
       if (!identical(control, _control)) return;
-      final max = usage['maxTokens'] as int? ?? _contextWindow;
-      _contextWindow = max;
-      _contextReported = true;
-      emitInfoChanged();
-      _contextDetail = ContextDetail.parse(usage);
-      _counted = (
-        total: usage['totalTokens'] as int? ?? 0,
-        segments: [
-          for (final raw in usage['categories'] as List? ?? const [])
-            if (raw is Map && raw['tokens'] is int)
-              ContextSegment(
-                '${raw['name']}',
-                raw['tokens'] as int,
-                kind: switch (raw['kind']) {
-                  'free' => ContextKind.free,
-                  'buffer' => ContextKind.buffer,
-                  'deferred' => ContextKind.deferred,
-                  _ => ContextKind.used,
-                },
-              ),
-        ],
+      _applyContextUsage(
+        usage,
+        completed: completed,
+        contextRequest: contextRequest,
       );
-      // Only the same request's fresh count supersedes its final total.
-      if (completed && identical(_usage?.mainContextRequest, contextRequest)) {
-        _usage?.clearContext();
-        _toldContext = null;
-      }
-      _reportContext();
     } on Object {
       // Context usage is a nicety: an older CLI may not answer.
     }
+  }
+
+  /// What a count of the context says ([_refreshContext]'s, or one
+  /// Antigravity's transport sends on its own: `context_usage`).
+  void _applyContextUsage(
+    Map<String, Object?> usage, {
+    bool completed = false,
+    Object? contextRequest,
+  }) {
+    final max = usage['maxTokens'] as int? ?? _contextWindow;
+    _contextWindow = max;
+    _contextReported = true;
+    emitInfoChanged();
+    _contextDetail = ContextDetail.parse(usage);
+    _counted = (
+      total: usage['totalTokens'] as int? ?? 0,
+      segments: [
+        for (final raw in usage['categories'] as List? ?? const [])
+          if (raw is Map && raw['tokens'] is int)
+            ContextSegment(
+              '${raw['name']}',
+              raw['tokens'] as int,
+              kind: switch (raw['kind']) {
+                'free' => ContextKind.free,
+                'buffer' => ContextKind.buffer,
+                'deferred' => ContextKind.deferred,
+                _ => ContextKind.used,
+              },
+            ),
+      ],
+    );
+    // Only the same request's fresh count supersedes its final total.
+    if (completed && identical(_usage?.mainContextRequest, contextRequest)) {
+      _usage?.clearContext();
+      _toldContext = null;
+    }
+    _reportContext();
   }
 
   /// What fills the context: as much as the model last told
@@ -3022,9 +3262,11 @@ class ClaudeCodeKernel
         ItemUpserted(
           nextSeq,
           'exit:${_turn!}',
-          const NoticeItem(
+          NoticeItem(
             NoticeKind.error,
-            'Claude Code stopped unexpectedly',
+            (_launched?.agy ?? false)
+                ? 'Antigravity stopped unexpectedly'
+                : 'Claude Code stopped unexpectedly',
           ),
         ),
       );
@@ -3049,13 +3291,23 @@ class ClaudeCodeKernel
     final printed = lines
         .skip(lines.length > 12 ? lines.length - 12 : 0)
         .join('\n');
+    final agy = _launched?.agy ?? false;
+    final host = _remoteHost;
+    if (agy && host != null && isAgySignInRequired(stderr)) {
+      RemoteAgySetups.instance.of(host).markNeedsSignIn();
+    }
     _setHealth(
       KernelHealth(
         KernelHealthStatus.failed,
-        message: _failureMessage(stderr, remote: _remoteHost),
+        message: _failureMessage(
+          stderr,
+          remote: host,
+          builtinLogin: _launchedProvider.isEmpty,
+          agy: agy,
+        ),
         // Which one, when it is too old: another, newer, may be the
         // terminal's.
-        detail: _tooOld(stderr) && executable != null
+        detail: !agy && _tooOld(stderr) && executable != null
             ? '$printed\n\nThe one run: $executable'
             : printed,
       ),
@@ -3104,13 +3356,27 @@ class ClaudeCodeKernel
       'or run `claude setup-token` there and set the token it gives as '
       '`CLAUDE_CODE_OAUTH_TOKEN`. Otherwise, run `claude` there and log in.';
 
-  static String _failureMessage(String stderr, {String? remote}) {
+  static String _failureMessage(
+    String stderr, {
+    String? remote,
+    bool builtinLogin = true,
+    bool agy = false,
+  }) {
+    if (agy) {
+      if (isAgySignInRequired(stderr)) {
+        if (remote != null) {
+          return 'Sign in to Antigravity on ${RemoteLocation.hostName(remote)}';
+        }
+        return 'Sign in to Antigravity in Settings → Models → Antigravity.';
+      }
+      return 'Antigravity stopped';
+    }
     if (_tooOld(stderr)) {
       return 'Claude Code is older than BaoCode needs. Update it '
           '(`claude update`) and try again.';
     }
     final lower = stderr.toLowerCase();
-    if (_notLoggedIn(stderr)) {
+    if (builtinLogin && _notLoggedIn(stderr)) {
       if (remote != null) return remoteLoginHint(remote);
       return 'Claude Code is not logged in. Run `claude` in a terminal and '
           'log in.';
@@ -3123,6 +3389,86 @@ class ClaudeCodeKernel
 
   // --- History ------------------------------------------------------------------------
 
+  static final _subagentConvIdPattern = RegExp(
+    r'conversation_?id["\s:=]+([0-9a-f-]{36})',
+    caseSensitive: false,
+  );
+
+  static void _collectAgentToolUseIds(
+    Map<String, Object?> line,
+    Set<String> ids,
+  ) {
+    final content = (line['message'] as Map?)?['content'];
+    if (content is! List) return;
+    for (final block in content) {
+      if (block
+          case {
+            'type': 'tool_use',
+            'id': final String id,
+            'name': 'Agent' || 'Task',
+          }
+          when id.isNotEmpty) {
+        ids.add(id);
+      }
+    }
+  }
+
+  static void _collectSubagentConvIds(
+    Map<String, Object?> line,
+    Set<String> agentToolUseIds,
+    Map<String, String> convIds,
+  ) {
+    final content = (line['message'] as Map?)?['content'];
+    if (content is! List) return;
+    for (final block in content) {
+      if (block case {'type': 'tool_result', 'tool_use_id': final String id}
+          when agentToolUseIds.contains(id)) {
+        final text = switch (block['content']) {
+          final String s => s,
+          final List blocks => [
+            for (final b in blocks)
+              if (b case {'type': 'text', 'text': final String t}) t,
+          ].join('\n'),
+          _ => '',
+        };
+        if (_subagentConvIdPattern.firstMatch(text) case final m?) {
+          convIds[id] = m[1]!;
+        }
+      }
+    }
+  }
+
+  static String? _findAgySessionId(List<Map<String, Object?>> entries) {
+    String? agySessionId;
+    for (final line in entries) {
+      if (line case {
+        'type': 'antigravity-session',
+        'agySessionId': final String id,
+      }) {
+        agySessionId = id;
+      }
+    }
+    return agySessionId;
+  }
+
+  Future<SwarmSnapshot?> _loadSwarmSnapshot(String agySessionId) async {
+    if (RemoteLocation.hostOf(_cwd) case final host?) {
+      try {
+        final client = await SshHosts.instance[host].ready;
+        if (_disposed) return null;
+        final restored = await client.agySwarmSnapshot(agySessionId);
+        if (_disposed) return null;
+        return restored;
+      } on Object {
+        // Remote host unreachable or older server: do not block history.
+        return null;
+      }
+    }
+    final brainDir = agyLocalBrainDir();
+    if (brainDir == null) return null;
+    return readSwarmSnapshotSync(brainDir, agySessionId);
+  }
+
   Future<void> _replay(ClaudeHistoryPager read, SessionRecord session) async {
     // Read in the constructor, before anyone listens: seen when asked.
     _loadingHistory = true;
@@ -3131,22 +3477,83 @@ class ClaudeCodeKernel
       final keptTurns = _keptTurns(session);
       final page = await read(session, turns: _firstTurns);
       final kept = await keptTurns;
+      if (_disposed) return;
       _earlier = page.earlier;
+      final agySessionId = _findAgySessionId(page.entries);
+      SwarmSnapshot? restoredSwarm;
+      if (agySessionId != null) {
+        restoredSwarm = await _loadSwarmSnapshot(agySessionId);
+        if (_disposed) return;
+        _restoredSwarm = restoredSwarm;
+      }
       _translator
         ..replaying = true
         ..keptTurns = kept
         ..prepareReplayKernels(page.entries);
       var counted = false;
       var whole = page.earlier == null;
-      for (final line in page.entries) {
-        if (line['type'] == 'assistant') counted |= _countRequest(line);
-        _results.add(line);
-        // What the model told before it is no longer what it holds.
-        if (line case {'type': 'system', 'subtype': 'compact_boundary'}) {
-          _toldContext = null;
-          whole = true;
+      final agentToolUseIds = <String>{};
+      final subagentConvIds = <String, String>{};
+      _replayedEarliestUtc = _translator.replayEntriesWithSwarm(
+        page.entries,
+        swarm: restoredSwarm,
+        hasEarlier: page.earlier != null,
+        emittedSwarmSeqs: _replayedSwarmSeqs,
+        seenSwarmWorkers: _replayedSwarmWorkers,
+        onEntry: (line) {
+          if (line['type'] == 'assistant') {
+            counted |= _countRequest(line);
+            _collectAgentToolUseIds(line, agentToolUseIds);
+          } else if (line['type'] == 'user') {
+            _collectSubagentConvIds(line, agentToolUseIds, subagentConvIds);
+          }
+          _results.add(line);
+          // What the model told before it is no longer what it holds.
+          if (line case {'type': 'system', 'subtype': 'compact_boundary'}) {
+            _toldContext = null;
+            whole = true;
+          }
+        },
+      );
+      if (restoredSwarm != null) {
+        emit(SwarmReported(nextSeq, restoredSwarm));
+      }
+      if (agySessionId != null && subagentConvIds.isNotEmpty) {
+        const maxSteps = 120;
+        if (RemoteLocation.hostOf(_cwd) case final host?) {
+          try {
+            final client = await SshHosts.instance[host].ready;
+            if (_disposed) return;
+            for (final MapEntry(key: toolUseId, value: convId)
+                in subagentConvIds.entries) {
+              final steps = await client.agySwarmTranscript(convId);
+              if (_disposed) return;
+              if (steps.isNotEmpty) {
+                final recent = steps.length > maxSteps
+                    ? steps.sublist(steps.length - maxSteps)
+                    : steps;
+                _translator.applySubagentTranscript(toolUseId, recent);
+              }
+            }
+          } on Object {
+            // Remote host unreachable or older server: do not block history.
+          }
+        } else {
+          final brainDir = agyLocalBrainDir();
+          if (brainDir != null) {
+            for (final MapEntry(key: toolUseId, value: convId)
+                in subagentConvIds.entries) {
+              final steps = await readSwarmWorkerTranscript(brainDir, convId);
+              if (_disposed) return;
+              if (steps.isNotEmpty) {
+                final recent = steps.length > maxSteps
+                    ? steps.sublist(steps.length - maxSteps)
+                    : steps;
+                _translator.applySubagentTranscript(toolUseId, recent);
+              }
+            }
+          }
         }
-        _translator.translate(line);
       }
       if (whole) {
         _resultsKnown = true;
@@ -3258,6 +3665,18 @@ class ClaudeCodeKernel
             );
       final kept = await keptTurns;
       if (_disposed) return;
+      var discoveredSwarm = false;
+      if (_restoredSwarm == null) {
+        if (_findAgySessionId(page.entries) case final agyId?) {
+          final restored = await _loadSwarmSnapshot(agyId);
+          if (_disposed) return;
+          if (restored != null) {
+            _restoredSwarm = restored;
+            _translator.recordSwarmHistory(restored);
+            discoveredSwarm = true;
+          }
+        }
+      }
       // Told apart from the live one: it only gathers the items, and its
       // events never reach the stream.
       var seq = 0;
@@ -3272,14 +3691,27 @@ class ClaudeCodeKernel
             ..keptTurns = kept
             ..prepareReplayKernels(page.entries);
       var counted = false;
-      for (final line in page.entries) {
-        if (line['uuid'] case final String id) _loadedEntryIds.add(id);
-        if (line['type'] == 'assistant') {
-          counted |= _countRequest(line, earlier: true);
-        }
-        translator.translate(line);
+      final pageStartUtc = translator.replayEntriesWithSwarm(
+        page.entries,
+        swarm: _restoredSwarm,
+        pageEndUtc: _replayedEarliestUtc,
+        hasEarlier: page.earlier != null,
+        emittedSwarmSeqs: _replayedSwarmSeqs,
+        seenSwarmWorkers: _replayedSwarmWorkers,
+        onEntry: (line) {
+          if (line['uuid'] case final String id) _loadedEntryIds.add(id);
+          if (line['type'] == 'assistant') {
+            counted |= _countRequest(line, earlier: true);
+          }
+        },
+      );
+      if (pageStartUtc != null) {
+        _replayedEarliestUtc = pageStartUtc;
       }
       translator.endPage(after: _readHead);
+      if (discoveredSwarm && _restoredSwarm != null) {
+        emit(SwarmReported(nextSeq, _restoredSwarm!));
+      }
       if (counted) _reportStats();
       _earlier = page.earlier;
       _readHead = translator.head;
@@ -3369,7 +3801,7 @@ class ClaudeCodeKernel
   @override
   int get contextWindow => _contextReported && _launchedWindow == _autocompact
       ? _contextWindow
-      : _autocompact ?? _contextWindow;
+      : _autocompact ?? (_onAgy ? 0 : _contextWindow);
 
   _ModelInfo? get _currentModel {
     final models = _catalog.models;
@@ -3463,7 +3895,7 @@ class ClaudeCodeKernel
       }
       if (!identical(control, _control)) return;
       _refreshApplied();
-      await _refreshContext();
+      await _refreshContext(completed: _onAgy);
     });
   }
 
@@ -3492,9 +3924,16 @@ class ClaudeCodeKernel
     );
   }
 
-  /// The kernel endpoint id the conversation runs on: Claude Code's alone
-  /// in this fork (see [ClaudeTranslator.claudeCodeKernelId]).
-  String get _activeKernelId => ClaudeTranslator.claudeCodeKernelId;
+  /// The kernel endpoint id that [model] runs on.
+  String _kernelIdOf(String? model) => switch (_resolveCustom(model)) {
+    (final provider, final info)
+        when provider.protocolOf(info) == ProviderProtocol.agy =>
+      ClaudeTranslator.antigravityKernelId,
+    _ => ClaudeTranslator.claudeCodeKernelId,
+  };
+
+  /// The kernel endpoint id the conversation runs on now.
+  String get _activeKernelId => _kernelIdOf(_model);
 
   // --- Providers --------------------------------------------------------------------
 
@@ -3521,6 +3960,13 @@ class ClaudeCodeKernel
 
   /// The provider and model of the user's [_model] picks, if it is one.
   (ModelProvider, ProviderModel)? get _custom => _resolveCustom(_model);
+
+  /// Whether the model picked is Antigravity's, run on its CLI.
+  bool get _onAgy => switch (_custom) {
+    (final provider, final info) =>
+      provider.protocolOf(info) == ProviderProtocol.agy,
+    null => false,
+  };
 
   /// What a session on [model] is started on: '' for Claude Code as the
   /// user set it up, else the provider and its setup.
@@ -3611,7 +4057,15 @@ class ClaudeCodeKernel
     final target = _resolveCustom(id);
     final sameProvider = _providerKeyOf(id) == _onProvider;
     // Its own effort and context, if it had them: not the one before's.
-    if (_pickedWindows[id] case final window?) _window = window;
+    // Antigravity's CLI manages its own context window.
+    final targetIsAgy = switch (target) {
+      (final provider, final info) =>
+        provider.protocolOf(info) == ProviderProtocol.agy,
+      null => false,
+    };
+    if (!targetIsAgy) {
+      if (_pickedWindows[id] case final window?) _window = window;
+    }
     final recalled = _pickedEfforts[id];
     if (recalled != null) _effort = recalled;
     final variant = target != null
@@ -3743,9 +4197,13 @@ class ClaudeCodeKernel
     _ => info.initialContext,
   };
 
-  /// The context the session compacts at: a provider's model's, else as
-  /// picked (null for the CLI's own).
+  /// The context the session compacts at: a provider's model's (none for
+  /// Antigravity ACP, whose CLI manages its own context window and
+  /// compaction), else as picked (null for the CLI's own).
   int? get _autocompact => switch (_custom) {
+    (final provider, final info)
+        when provider.protocolOf(info) == ProviderProtocol.agy =>
+      null,
     (_, final info) => _windowFor(info),
     null => _window,
   };
@@ -3849,7 +4307,10 @@ class ClaudeCodeKernel
   late final ModelSetting contextSize = _ModelSetting(
     optionsFor: (model) {
       // A provider's model: what it offers, by the number of tokens.
-      if (_providers.resolve(model) case (_, final info)) {
+      // Antigravity ACP manages its own context window and compaction, so it
+      // offers no context size choice.
+      if (_providers.resolve(model) case (final provider, final info)) {
+        if (provider.protocolOf(info) == ProviderProtocol.agy) return const [];
         return [
           for (final tokens in info.contextOptions)
             KernelOption(
@@ -3869,7 +4330,10 @@ class ClaudeCodeKernel
       ];
     },
     selected: () {
-      if (_custom case (_, final info)) return '${_windowFor(info)}';
+      if (_custom case (final provider, final info)) {
+        if (provider.protocolOf(info) == ProviderProtocol.agy) return null;
+        return '${_windowFor(info)}';
+      }
       // Shown as picked until the process restarts with it, as the next
       // message is sent.
       final window = _window != _launchedWindow
@@ -3884,7 +4348,8 @@ class ClaudeCodeKernel
     },
     selectedFor: (model) {
       if (model == this.model.selected) return contextSize.selected;
-      if (_providers.resolve(model) case (_, final info)) {
+      if (_providers.resolve(model) case (final provider, final info)) {
+        if (provider.protocolOf(info) == ProviderProtocol.agy) return null;
         final picked = _pickedWindows[model];
         return '${info.contextOptions.contains(picked) ? picked : info.initialContext}';
       }
@@ -3895,6 +4360,10 @@ class ClaudeCodeKernel
           ?.key;
     },
     select: (model, id) {
+      if (_providers.resolve(model) case (final provider, final info)
+          when provider.protocolOf(info) == ProviderProtocol.agy) {
+        return;
+      }
       final switching = model != this.model.selected;
       if (switching) _keepModelSettings();
       if (_providers.resolve(model) != null) {
@@ -4071,8 +4540,14 @@ class ClaudeCodeKernel
       _work = 'plan';
     } else {
       if (_work == 'plan') _work = 'agent';
-      _approval = mode;
-      _applyPlanReview();
+      // Antigravity reports `default` for its own modes: what was picked
+      // stands.
+      final keepApproval =
+          mode == _cliApproval || (_onAgy && mode == 'default');
+      if (!keepApproval) {
+        _approval = mode;
+        _applyPlanReview();
+      }
     }
     emitInfoChanged();
   }

@@ -23904,6 +23904,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy on Selection'**
   String get termCopyOnSelection;
+
+  /// Shown on the inline divider when a runtime switches accounts mid-conversation (e.g. remote SSH Antigravity account switch), with a masked email.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} account switched to {account}'**
+  String noticeAccountSwitch(String target, String account);
+
+  /// Shown on the inline divider when a runtime switches accounts mid-conversation without a known email.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} account switched'**
+  String noticeAccountSwitchUnknown(String target);
+
+  /// No description provided for @agyCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity ACP'**
+  String get agyCli;
+
+  /// No description provided for @agyProtocolDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'BaoCode drives the Antigravity CLI on this machine over ACP, the Agent Client Protocol: not through the local proxy.'**
+  String get agyProtocolDescription;
+
+  /// No description provided for @agyCliDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Google\'s own Antigravity CLI, which BaoCode installs and keeps up to date. BaoCode talks to it only over its official ACP, entirely within Google\'s ACP policy: no risk of an account ban.'**
+  String get agyCliDescription;
+
+  /// No description provided for @agyVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String agyVersion(String version);
+
+  /// No description provided for @agyNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get agyNotInstalled;
+
+  /// No description provided for @agyUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is out'**
+  String agyUpdateAvailable(String version);
+
+  /// No description provided for @agyInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get agyInstall;
+
+  /// No description provided for @agyUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get agyUpdate;
+
+  /// No description provided for @agyInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing… {percent}%'**
+  String agyInstalling(int percent);
+
+  /// No description provided for @agyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Account'**
+  String get agyAccount;
+
+  /// No description provided for @agyAccountDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in opens the browser. The sign-in is the terminal\'s agy\'s too: signing out signs it out as well.'**
+  String get agyAccountDescription;
+
+  /// No description provided for @agySignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get agySignIn;
+
+  /// No description provided for @agySignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get agySignOut;
+
+  /// No description provided for @agySigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the browser…'**
+  String get agySigningIn;
+
+  /// No description provided for @agyCheckingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking account…'**
+  String get agyCheckingAccount;
+
+  /// No description provided for @agySignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in: {count} models'**
+  String agySignedIn(int count);
+
+  /// No description provided for @agySignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {account} · {count} models'**
+  String agySignedInAs(String account, int count);
+
+  /// No description provided for @agyNotSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in'**
+  String get agyNotSignedIn;
+
+  /// No description provided for @agyQuotaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan usage'**
+  String get agyQuotaTitle;
+
+  /// No description provided for @agyQuotaHowWeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'How do we check usage?'**
+  String get agyQuotaHowWeCheck;
+
+  /// No description provided for @agyQuotaHowWeCheckDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'BaoCode runs the official unmodified Antigravity CLI command to fetch your quota. It executes the CLI\'s built-in local /usage command with zero model calls or token cost, never reads your keychain or extracts OAuth tokens, and never calls undocumented internal APIs. Results are cached locally and refreshed only on demand when you click Refresh or open the context panel—no background polling.'**
+  String get agyQuotaHowWeCheckDetail;
+
+  /// No description provided for @agyQuotaNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota has not been checked yet. Click Refresh to fetch.'**
+  String get agyQuotaNotChecked;
+
+  /// No description provided for @agyQuotaChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking quota…'**
+  String get agyQuotaChecking;
+
+  /// No description provided for @agyRemoteInstallTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Antigravity CLI on {host}'**
+  String agyRemoteInstallTitle(String host);
+
+  /// No description provided for @agyRemoteInstallHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity CLI was not found on {host} (~103 MB). It tries a direct download on the host first, and falls back to downloading here (cached per platform) and uploading if unreachable.'**
+  String agyRemoteInstallHint(String host);
+
+  /// No description provided for @agyRemoteInstallingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing Antigravity CLI on {host}'**
+  String agyRemoteInstallingTitle(String host);
+
+  /// No description provided for @agyRemoteInstallProbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking direct connection from {host}…'**
+  String agyRemoteInstallProbing(String host);
+
+  /// No description provided for @agyRemoteInstallDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading directly on {host}…'**
+  String agyRemoteInstallDirect(String host);
+
+  /// No description provided for @agyRemoteInstallDirectProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading directly on {host}… {percent}%'**
+  String agyRemoteInstallDirectProgress(String host, int percent);
+
+  /// No description provided for @agyRemoteInstallLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} could not reach Google directly. Downloading on this machine…'**
+  String agyRemoteInstallLocal(String host);
+
+  /// No description provided for @agyRemoteInstallLocalProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} could not reach Google directly. Downloading on this machine… {percent}%'**
+  String agyRemoteInstallLocalProgress(String host, int percent);
+
+  /// No description provided for @agyRemoteInstallUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferring Antigravity CLI to {host}… {percent}%'**
+  String agyRemoteInstallUploading(String host, int percent);
+
+  /// No description provided for @agyRemoteSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Antigravity on {host}'**
+  String agyRemoteSignInTitle(String host);
+
+  /// No description provided for @agyRemoteSignInPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity CLI on {host} is not signed in yet. Open Google sign-in in your browser to continue.'**
+  String agyRemoteSignInPrompt(String host);
+
+  /// No description provided for @agyRemoteSignInPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing Google sign-in link…'**
+  String get agyRemoteSignInPreparing;
+
+  /// No description provided for @agyRemoteSignInWaitingBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in has been opened in your browser. Waiting for authorization to finish…'**
+  String get agyRemoteSignInWaitingBrowser;
+
+  /// No description provided for @agyRemoteSignInPasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in has been opened in your browser. Complete authorization, then paste the authorization code or full callback URL below.'**
+  String get agyRemoteSignInPasteHint;
+
+  /// No description provided for @agyRemoteSignInStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In in Browser'**
+  String get agyRemoteSignInStart;
+
+  /// No description provided for @agyRemoteOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Link'**
+  String get agyRemoteOpenLink;
+
+  /// No description provided for @agyRemoteCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Link'**
+  String get agyRemoteCopyLink;
+
+  /// No description provided for @agyRemoteLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get agyRemoteLinkCopied;
+
+  /// No description provided for @agyRemoteCodePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste authorization code or callback URL'**
+  String get agyRemoteCodePlaceholder;
+
+  /// No description provided for @agyRemoteCodeSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish Sign In'**
+  String get agyRemoteCodeSubmit;
+
+  /// No description provided for @agyRemoteErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity on {host} is unavailable'**
+  String agyRemoteErrorTitle(String host);
+
+  /// No description provided for @agyRemoteRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get agyRemoteRetry;
+
+  /// No description provided for @remoteStatusInstallingAgy.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}: {host} (installing Antigravity CLI {percent}%)'**
+  String remoteStatusInstallingAgy(String kind, String host, int percent);
+
+  /// The status bar while Antigravity CLI is installed on a host, its size not known yet (no percentage).
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}: {host} (installing Antigravity CLI...)'**
+  String remoteStatusInstallingAgyUnsized(String kind, String host);
+
+  /// Shown while Antigravity CLI is installed on a remote host, size not known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing Antigravity CLI on {host}…'**
+  String remoteInstallingAgy(String host);
+
+  /// No description provided for @remoteInstallingAgyProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing Antigravity CLI on {host}… {percent}%'**
+  String remoteInstallingAgyProgress(String host, int percent);
+
+  /// The host cannot download Antigravity CLI itself: this machine downloaded it and sends it over the SSH connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Antigravity CLI to {host}… {percent}%'**
+  String remoteUploadingAgy(String host, int percent);
 }
 
 class _AppLocalizationsDelegate

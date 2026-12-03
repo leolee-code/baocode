@@ -58,6 +58,7 @@ class ClaudeLaunch {
     this.attribution = CommitAttribution.none,
     this.persist = true,
     this.env,
+    this.agy = false,
     this.settingsPath,
     this.promptPath,
     this.directories = const [],
@@ -170,6 +171,11 @@ class ClaudeLaunch {
   /// own; null for Claude Code as the user set it up.
   final Map<String, String>? env;
 
+  /// Whether it runs on Google's Antigravity CLI (`agy`, over ACP), the
+  /// session's model one of its: [model] its id, [effort] its thinking
+  /// level, [env] none.
+  final bool agy;
+
   /// A file the flag settings ([settings]) are written to, given in their
   /// place: so that a key in them is in no command line.
   final String? settingsPath;
@@ -226,6 +232,7 @@ class ClaudeLaunch {
     attribution: attribution,
     persist: persist,
     env: env ?? this.env,
+    agy: agy,
     settingsPath: settingsPath ?? this.settingsPath,
     promptPath: promptPath ?? this.promptPath,
     directories: directories,

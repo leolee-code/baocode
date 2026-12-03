@@ -63,6 +63,7 @@ import 'ide/file_service.dart'
         localizedFileError,
         readBytesThrough,
         readFileBytes;
+import 'kernel/antigravity/agy_runtime.dart' show agyLocalBrainDir;
 import 'ide/ide_agent_edits.dart';
 import 'ide/ide_chat_history.dart';
 import 'ide/ide_chat_title.dart';
@@ -4433,14 +4434,23 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   }
 
   /// Managed folders on [location]'s host whose images may render inline in
-  /// chat messages even when created by a shell command rather than a tracked
-  /// file tool: BaoCode's `images/` directory.
+  /// chat messages even when created by a shell command or CLI tool rather
+  /// than a tracked file tool: Antigravity's `brain/` artifact directory and
+  /// BaoCode's `images/` directory.
   static List<String> _shownImageRoots(String location, p.Context paths) {
     final host = ProjectHost.of(location);
-    if (host is LocalHost) return [DataDirectory.current.imagesDir];
+    if (host is LocalHost) {
+      return [
+        if (agyLocalBrainDir() case final brain? when brain.isNotEmpty) brain,
+        DataDirectory.current.imagesDir,
+      ];
+    }
     final dataDir = host.dataDir;
     if (dataDir == null || dataDir.isEmpty) return const [];
-    return [paths.join(dataDir, 'images')];
+    return [
+      paths.join(dataDir, 'antigravity', 'home', 'antigravity-cli', 'brain'),
+      paths.join(dataDir, 'images'),
+    ];
   }
 
   /// Whether a file of this machine's is at [path].

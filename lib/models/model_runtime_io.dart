@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../kernel/antigravity/agy_runtime.dart';
 import '../network/network_proxy_io.dart';
 import '../network/tls.dart';
 import '../usage/usage_ledger.dart';
@@ -55,6 +56,21 @@ Future<List<RemoteModel>> listUpstreamModels(
 ) async {
   if (provider.protocol == ProviderProtocol.codex) {
     return _codex.listModels(provider);
+  }
+  if (provider.protocol == ProviderProtocol.agy) {
+    try {
+      return [
+        for (final model in await AgyRuntime.local.models(refresh: true))
+          RemoteModel(
+            model.id,
+            label: model.label,
+            efforts: model.efforts.isEmpty ? null : model.efforts,
+            images: true,
+          ),
+      ];
+    } on AgyUnavailable catch (error) {
+      throw UpstreamException(error.message);
+    }
   }
   final urls = UpstreamUrls.models(provider);
   if (urls.isEmpty) {

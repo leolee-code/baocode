@@ -497,14 +497,15 @@ class NoticeItem extends ChatItem {
 }
 
 /// Shown between turns when the conversation hands off context from one
-/// kernel runtime to another. This fork runs Claude Code alone, so only a
-/// history that says so itself (an explicit `kernelId`) shows one.
+/// kernel runtime to another (e.g. Claude Code ↔ Antigravity ACP), or switches
+/// accounts within the same kernel (e.g. Antigravity SSH account switch).
 class KernelSwitchItem extends ChatItem {
   const KernelSwitchItem({
     required this.fromKernel,
     required this.toKernel,
     this.fromName,
     this.toName,
+    this.account,
   });
 
   /// Stable identifier of the kernel handing off (e.g. `'claude-code'`).
@@ -517,6 +518,14 @@ class KernelSwitchItem extends ChatItem {
   /// endpoint registry.
   final String? fromName;
   final String? toName;
+
+  /// Masked account identifier (e.g. `al***th@gmail.com`) when this item marks
+  /// an account switch within the same kernel.
+  final String? account;
+
+  /// Whether this item marks an account switch within the same kernel rather
+  /// than a cross-kernel handoff.
+  bool get isAccountSwitch => fromKernel == toKernel;
 }
 
 /// A compaction: why, and how far the context came down.

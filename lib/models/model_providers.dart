@@ -110,12 +110,18 @@ class ModelProviders extends ChangeNotifier {
       providers.where((provider) => provider.id == id).firstOrNull;
 
   /// Qualified names the CLI can use through the local model proxy.
+  /// The Antigravity CLI is no API: not through the proxy at all.
   List<String> get proxyModelRefs => [
     for (final provider in enabled)
-      for (final model in provider.enabledModels)
-        if (provider.connected || provider.endpointOf(model) != null)
-          modelRef(provider.id, model.id),
+      if (provider.protocol != ProviderProtocol.agy)
+        for (final model in provider.enabledModels)
+          if (provider.connected || provider.endpointOf(model) != null)
+            modelRef(provider.id, model.id),
   ];
+
+  /// Whether [ref] is a model of an Antigravity CLI upstream.
+  bool _onAgy(String? ref) =>
+      provider(parseModelRef(ref)?.provider)?.protocol == ProviderProtocol.agy;
 
   /// The provider and model [ref] (a [modelRef]) picks, if both are there;
   /// the provider's main model when the one picked is gone, or is an image
@@ -186,7 +192,12 @@ class ModelProviders extends ChangeNotifier {
   ({String? model, bool exact}) auxiliary(String? model) =>
       switch (auxiliaryModel) {
         builtinProviderId when builtinAvailable => (model: null, exact: true),
-        null || builtinProviderId => (model: model, exact: false),
+        // The Antigravity CLI's models are not asked (it is no API):
+        // automatic on one is Claude Code's own.
+        null || builtinProviderId => (
+          model: _onAgy(model) ? null : model,
+          exact: false,
+        ),
         final String picked => (model: picked, exact: true),
       };
 

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:bao_remote/client.dart' show SshCore;
 
 import '../../chat/chat_models.dart' show ImageAttachment;
+import '../../models/model_provider.dart' show ProviderProtocol;
 import '../../models/model_providers.dart';
 import '../../models/model_runtime.dart';
 import '../../remote/remote_claude.dart';
@@ -59,8 +60,21 @@ Future<String> askClaudeHaiku(
       ? remoteCoreOf(host) != SshCore.builtin
       : providers.builtinAvailable;
   var custom = providers.resolve(model);
+  // Antigravity's CLI answers no side question: another model does.
+  if (custom != null &&
+      custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy) {
+    custom = null;
+  }
   if (custom == null && !builtinAvailable) {
-    custom = providers.resolve(providers.firstModel);
+    for (final provider in providers.enabled) {
+      if (provider.protocol == ProviderProtocol.agy) continue;
+      for (final info in provider.enabledModels) {
+        if (provider.protocolOf(info) == ProviderProtocol.agy) continue;
+        custom = (provider, info);
+        break;
+      }
+      if (custom != null) break;
+    }
     if (custom == null) throw const ClaudeHaikuException(ClaudeCore.noModel);
     exact = false;
   }
@@ -229,9 +243,10 @@ String claudeHaikuMessage(
   },
 });
 
-/// Asks [model] (a [modelRef]) [prompt] through Claude Code, as
-/// [askClaudeHaiku] does, and times its answer as it streams: how soon
-/// its first text came, how fast the rest. On this machine.
+/// Asks [model] (a [modelRef]) [prompt] through Claude Code — or through
+/// Antigravity ACP when [model] speaks [ProviderProtocol.agy] — and times
+/// its answer as it streams: how soon its first text came, how fast the
+/// rest. On this machine.
 Future<ClaudeTimedAnswer> timeClaudeAnswer(
   String system,
   String prompt, {
@@ -241,6 +256,14 @@ Future<ClaudeTimedAnswer> timeClaudeAnswer(
   final custom = ModelProviders.current.resolve(model);
   if (custom == null) throw ClaudeHaikuException('No model $model.');
   final (provider, info) = custom;
+  if (provider.protocolOf(info) == ProviderProtocol.agy) {
+    return platform.timeAgyAnswer(
+      system,
+      prompt,
+      model: info.id,
+      cancel: cancel,
+    );
+  }
   final Map<String, String> env;
   try {
     env = await providerLaunchEnvironment(provider, info.id);

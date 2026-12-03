@@ -20,7 +20,12 @@ enum ProviderProtocol {
 
   /// ChatGPT's Codex backend, signed in with ChatGPT accounts (OAuth), not
   /// a key: through the local proxy, as Responses.
-  codex('codex');
+  codex('codex'),
+
+  /// Google's Antigravity CLI (`agy`), which BaoCode installs and drives
+  /// over the Agent Client Protocol: its own agent runs the conversation's
+  /// turns on its models, signed in as agy is (see AgyTransport).
+  agy('antigravity-cli');
 
   const ProviderProtocol(this.id);
 
@@ -28,7 +33,7 @@ enum ProviderProtocol {
   final String id;
 
   /// Spoken to through the proxy ([ModelProxy]).
-  bool get proxied => this != anthropic;
+  bool get proxied => this != anthropic && this != agy;
 
   /// Signed in to with accounts ([ModelProvider.accounts]), not a key and
   /// a base URL.
@@ -758,8 +763,10 @@ class ModelProvider {
             '';
 
   /// Whether it has what it is reached with: a base URL, or an account.
-  bool get connected =>
-      protocol.usesAccounts ? accounts.isNotEmpty : host.isNotEmpty;
+  bool get connected => protocol.usesAccounts
+      ? accounts.isNotEmpty
+      // Antigravity's CLI: reached on this machine, signed in there.
+      : protocol == ProviderProtocol.agy || host.isNotEmpty;
 
   ProviderAccount? account(String id) =>
       accounts.where((account) => account.id == id).firstOrNull;

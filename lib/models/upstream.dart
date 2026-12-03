@@ -93,6 +93,8 @@ abstract final class UpstreamUrls {
         ProviderProtocol.codex => [
           const CodexEndpoints().models(codexVersionOf(provider)),
         ],
+        // Listed by agy itself (AgyRuntime.models).
+        ProviderProtocol.agy => const [],
         ProviderProtocol.anthropic => switch (anthropicBase(provider.baseUrl)) {
           final base? => _anthropicModels(Uri.parse(base)),
           null => const [],
@@ -156,7 +158,9 @@ abstract final class UpstreamUrls {
           final base? => switch (provider.protocol) {
             ProviderProtocol.openaiChat => Uri.parse('$base/chat/completions'),
             ProviderProtocol.openaiResponses => Uri.parse('$base/responses'),
-            ProviderProtocol.anthropic || ProviderProtocol.codex => null,
+            ProviderProtocol.anthropic ||
+            ProviderProtocol.codex ||
+            ProviderProtocol.agy => null,
           },
           null => null,
         };

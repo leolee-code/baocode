@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,7 @@ import '../../ide/ide_menu.dart';
 import '../../icons/brand_logos.dart';
 import '../../icons/project_icon.dart';
 import '../../icons/project_icon_picker.dart';
+import '../../kernel/antigravity/agy_runtime.dart';
 import '../../kernel/claude_code/claude_haiku.dart';
 import '../../l10n/l10n.dart';
 import '../../models/claude_resets.dart';
@@ -38,6 +40,7 @@ import '../../chat/widgets/pixel_loader.dart';
 import '../../workspace/workspace.dart';
 import '../../workspace/window_controls.dart';
 import 'codex_import_dialog.dart';
+import 'agy_settings.dart';
 import 'model_dialogs.dart';
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
@@ -127,6 +130,7 @@ class ModelsSettingsPage extends StatefulWidget {
       ProviderProtocol.openaiChat => 'OpenAI Chat Completions',
       ProviderProtocol.openaiResponses => 'OpenAI Responses',
       ProviderProtocol.codex => 'ChatGPT (Codex)',
+      ProviderProtocol.agy => 'Antigravity ACP',
     };
   }
 
@@ -428,6 +432,8 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
                           : _hostAndPort(provider)
                     else if (provider.protocol.usesAccounts)
                       l10n.modelsAccountCount(provider.accounts.length)
+                    else if (provider.protocol == ProviderProtocol.agy)
+                      AgyRuntime.local.signedInAccount ?? 'ACP'
                     else if (provider.host.isEmpty)
                       l10n.modelsProviderNoUrl
                     else
@@ -1293,6 +1299,24 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
     child: _page(context),
   );
 
+  void _mergeAgyModels(List<RemoteModel> listed) {
+    final now = _providerNow;
+    final merged = mergeModelList(
+      now.models,
+      listed,
+      // Listed first: all of them on.
+      enable: now.models.isEmpty
+          ? {for (final model in listed) model.id}
+          : const {},
+      follow: true,
+    );
+    if (jsonEncode([for (final m in merged) m.toJson()]) ==
+        jsonEncode([for (final m in now.models) m.toJson()])) {
+      return;
+    }
+    unawaited(_save(now.copyWith(models: merged)));
+  }
+
   Widget _page(BuildContext context) {
     final l10n = context.l10n;
     final provider = _provider;
@@ -1310,6 +1334,13 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         Text(provider.name, style: SettingsText.title),
         const SizedBox(height: 16),
         _connection(context),
+        if (provider.protocol == ProviderProtocol.agy) ...[
+          const SizedBox(height: 16),
+          AgySettingsGroup(
+            key: ValueKey(provider.id),
+            onModels: _mergeAgyModels,
+          ),
+        ],
         if (provider.protocol.usesAccounts) ...[
           const SizedBox(height: 16),
           ListenableBuilder(
@@ -1319,32 +1350,41 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         ],
         const SizedBox(height: 16),
         _models(context),
-        const SizedBox(height: 16),
-        SettingsFolding(
-          title: l10n.modelsRoles,
-          description: l10n.modelsRolesDescription,
-          open: _rolesOpen,
-          onToggle: () => setState(() => _rolesOpen = !_rolesOpen),
-          children: _roles(context),
-        ),
-        const SizedBox(height: 16),
-        SettingsFolding(
-          title: l10n.modelsAdvanced,
-          open: _advancedOpen,
-          onToggle: () => setState(() => _advancedOpen = !_advancedOpen),
-          children: _advanced(context),
-        ),
+        // Antigravity's models are its CLI's alone: no roles to give them.
+        if (provider.protocol != ProviderProtocol.agy) ...[
+          const SizedBox(height: 16),
+          SettingsFolding(
+            title: l10n.modelsRoles,
+            description: l10n.modelsRolesDescription,
+            open: _rolesOpen,
+            onToggle: () => setState(() => _rolesOpen = !_rolesOpen),
+            children: _roles(context),
+          ),
+          const SizedBox(height: 16),
+          SettingsFolding(
+            title: l10n.modelsAdvanced,
+            open: _advancedOpen,
+            onToggle: () => setState(() => _advancedOpen = !_advancedOpen),
+            children: _advanced(context),
+          ),
+        ],
       ],
     );
   }
 
   /// Speaks [protocol] from now on: a new provider's name, left as it was
-  /// made, becomes ChatGPT's when it is that.
+  /// made, becomes ChatGPT's or Antigravity's when it is that.
   Future<void> _setProtocol(ProviderProtocol protocol) {
     var provider = _providerNow.copyWith(protocol: protocol);
-    if (protocol == ProviderProtocol.codex &&
-        provider.name == context.l10n.modelsNewProviderName) {
-      provider = provider.copyWith(name: 'ChatGPT');
+    if (provider.name == context.l10n.modelsNewProviderName) {
+      switch (protocol) {
+        case ProviderProtocol.codex:
+          provider = provider.copyWith(name: 'ChatGPT');
+        case ProviderProtocol.agy:
+          provider = provider.copyWith(name: 'Antigravity');
+        default:
+          break;
+      }
     }
     return _save(provider);
   }
@@ -1665,7 +1705,9 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
     return [
       SettingsRow(
         label: l10n.modelsProtocol,
-        description: l10n.modelsProtocolDescription,
+        description: provider.protocol == ProviderProtocol.agy
+            ? l10n.agyProtocolDescription
+            : l10n.modelsProtocolDescription,
         trailing: SettingsDropdown(
           current: protocol,
           semanticLabel: l10n.modelsChoiceLabel(l10n.modelsProtocol, protocol),
@@ -1679,7 +1721,8 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
           ],
         ),
       ),
-      if (!provider.protocol.usesAccounts) ...[
+      if (!provider.protocol.usesAccounts &&
+          provider.protocol != ProviderProtocol.agy) ...[
         SettingsRow(
           label: l10n.modelsBaseUrl,
           description: provider.protocol.proxied
@@ -1731,30 +1774,31 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         ),
         ..._customUrls(context),
       ],
-      SettingsRow(
-        label: l10n.modelsTest,
-        below: [
-          if (_testing)
-            Text(l10n.modelsTesting, style: SettingsText.description)
-          else if (_testResult case final result?)
-            SelectableText(
-              result,
-              style: SettingsText.description.copyWith(
-                color: _testFailed
-                    ? themeColors['errorForeground']
-                    : AppColors.added,
-              ),
-            ),
-        ],
-        trailing: IdeButton(
+      if (provider.protocol != ProviderProtocol.agy)
+        SettingsRow(
           label: l10n.modelsTest,
-          icon: Codicons.plug,
-          secondary: true,
-          onPressed: _testing || !provider.connected
-              ? null
-              : () => unawaited(_test()),
+          below: [
+            if (_testing)
+              Text(l10n.modelsTesting, style: SettingsText.description)
+            else if (_testResult case final result?)
+              SelectableText(
+                result,
+                style: SettingsText.description.copyWith(
+                  color: _testFailed
+                      ? themeColors['errorForeground']
+                      : AppColors.added,
+                ),
+              ),
+          ],
+          trailing: IdeButton(
+            label: l10n.modelsTest,
+            icon: Codicons.plug,
+            secondary: true,
+            onPressed: _testing || !provider.connected
+                ? null
+                : () => unawaited(_test()),
+          ),
         ),
-      ),
     ];
   }
 
