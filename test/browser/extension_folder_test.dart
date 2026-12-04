@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:baocode/browser/browser_bridge.dart';
 import 'package:baocode/browser/extension_folder.dart';
+import 'package:baocode/platform/native_path.dart' show normalizeExternalTarget;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -93,7 +94,11 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     expect(await ExtensionFolder.reveal(folder: folder), folder);
     expect(calls.single.method, 'open');
-    expect((calls.single.arguments as Map)['target'], folder);
+    // As Windows names it (#1413): its separators, not this machine's.
+    expect(
+      (calls.single.arguments as Map)['target'],
+      normalizeExternalTarget(folder, paths: p.windows),
+    );
   });
 }
 

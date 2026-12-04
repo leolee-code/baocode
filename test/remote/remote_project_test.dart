@@ -987,7 +987,8 @@ printf '%s\n' "$line"
           isA<ClaudeUnavailable>().having(
             (error) => error.message,
             'message',
-            ClaudeCore.noModel,
+            // The host named, and its own core's setting pointed to (#1456).
+            remoteClaudeNoModel('dev'),
           ),
         ),
       );

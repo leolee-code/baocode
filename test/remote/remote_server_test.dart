@@ -60,9 +60,12 @@ void main() {
       );
 
       expect(await client().read(root, at('b.txt')), 'one\r\ntwo\r\n');
-      await client().write(root, at('b.txt'), 'one\ntwo\nthree\n');
-      // The file's own line endings are kept.
+      // Written as given: the editor keeps the file's own line endings, and
+      // a change of them is the user's (#1474).
+      await client().write(root, at('b.txt'), 'one\r\ntwo\r\nthree\r\n');
       expect(File(at('b.txt')).readAsStringSync(), 'one\r\ntwo\r\nthree\r\n');
+      await client().write(root, at('b.txt'), 'one\ntwo\n');
+      expect(File(at('b.txt')).readAsStringSync(), 'one\ntwo\n');
     });
 
     test(
@@ -76,11 +79,11 @@ void main() {
         expect(decoded.encoding, 'gbk');
         expect(decoded.text, source);
 
-        // Saving keeps GBK and CRLF.
+        // Saving keeps GBK; the text as the editor gives it, its CRLF.
         await client().writeEncoded(
           root,
           at('gbk.lua'),
-          '-- 远程服务端脚本配置\nlocal id = 2\n',
+          '-- 远程服务端脚本配置\r\nlocal id = 2\r\n',
           expectedText: source,
         );
         expect(
@@ -92,7 +95,7 @@ void main() {
         await client().writeEncoded(
           root,
           at('gbk.lua'),
-          '-- 远程服务端脚本配置\nlocal id = 2\n',
+          '-- 远程服务端脚本配置\r\nlocal id = 2\r\n',
           encoding: 'utf8bom',
         );
         final converted = File(at('gbk.lua')).readAsBytesSync();
