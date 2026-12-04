@@ -778,7 +778,6 @@ class _FilePreviewState extends State<FilePreview> {
   }
 
   Widget _bar(BuildContext context) {
-    final l10n = context.l10n;
     final paths = widget.paths ?? p.context;
     final root = widget.root;
     final path = _request.path;
@@ -792,86 +791,109 @@ class _FilePreviewState extends State<FilePreview> {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.partBorder)),
       ),
-      child: Row(
-        children: [
-          FileIcon(path, size: 14),
-          const SizedBox(width: 6),
-          Expanded(
-            // The whole path, which the bar may cut short.
-            child: IdeHover(
-              message: path,
-              followMouse: true,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: shown),
-                    if (range != null &&
-                        !_request.diff &&
-                        !_request.agentChange)
-                      TextSpan(
-                        text: '  ${range.label}',
-                        style: TextStyle(color: AppColors.textFaint),
-                      ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+      // The encoding's button only where there is room for it beside the
+      // others: the panel at its narrowest has none.
+      child: LayoutBuilder(
+        builder: (context, constraints) => _barRow(
+          context,
+          path: path,
+          shown: shown,
+          range: range,
+          encodingShown: constraints.maxWidth >= _encodingRoom,
+        ),
+      ),
+    );
+  }
+
+  /// The bar's width from which its encoding's button shows.
+  static const _encodingRoom = 320.0;
+
+  Widget _barRow(
+    BuildContext context, {
+    required String path,
+    required String shown,
+    required FileLineRange? range,
+    required bool encodingShown,
+  }) {
+    final l10n = context.l10n;
+    return Row(
+      children: [
+        FileIcon(path, size: 14),
+        const SizedBox(width: 6),
+        Expanded(
+          // The whole path, which the bar may cut short.
+          child: IdeHover(
+            message: path,
+            followMouse: true,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: shown),
+                  if (range != null && !_request.diff && !_request.agentChange)
+                    TextSpan(
+                      text: '  ${range.label}',
+                      style: TextStyle(color: AppColors.textFaint),
+                    ),
+                ],
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
-          if (!_image &&
-              widget.language &&
-              _loaded != null &&
-              _loaded is! _Failed)
-            _TextButton(
-              label: TextEncodings.labelShortOf(_edit?.encoding ?? _encoding),
-              tooltip: l10n.wbSelectEncoding,
-              onPressed: () => _openEncodingPicker(context),
-            ),
-          if (!_image && widget.language)
-            _TextButton(
-              label: IdeLanguageNames.forPath(path),
-              tooltip: l10n.languageModeChange,
-              onPressed: () => unawaited(changeLanguageMode(context, path)),
-            ),
-          if (_isMarkdown && _markdown != null)
-            _TextButton(
-              label: _source
-                  ? l10n.sidePanelPreview
-                  : _loaded is _Diff
-                  ? l10n.sidePanelChanges
-                  : l10n.sidePanelSource,
-              onPressed: () => setState(() {
-                _source = !_source;
-                if (!_source && _tailing) {
-                  _stopTailWatch();
-                  _tailing = false;
-                  _tailPaused = false;
-                }
-              }),
-            ),
-          if ((widget.agentEdit, _agent) case (final edit?, _?)
-              when !_isMarkdown || _source)
-            IdeAgentEditActions(edit: edit, hunks: _hunks),
-          if (_canTail && (_tailing || _isLog))
-            IdeTailActionButton(
-              tailing: _tailing,
-              dirty: _edit?.dirty ?? false,
-              onPressed: _toggleTail,
-            ),
-          // Its lines, the editor's or only shown, wrapped or not: the
-          // editors' one setting.
-          if (_loaded is _Text && !_image && (_markdown == null || _source))
-            IdeActionButton(
-              icon: Codicons.wordWrap,
-              tooltip: l10n.menuWordWrap,
-              checked: EditorWordWrap.on.value,
-              onPressed: EditorWordWrap.toggle,
-            ),
-          ...widget.actions,
-        ],
-      ),
+        ),
+        if (encodingShown &&
+            !_image &&
+            widget.language &&
+            _loaded != null &&
+            _loaded is! _Failed)
+          _TextButton(
+            label: TextEncodings.labelShortOf(_edit?.encoding ?? _encoding),
+            tooltip: l10n.wbSelectEncoding,
+            onPressed: () => _openEncodingPicker(context),
+          ),
+        if (!_image && widget.language)
+          _TextButton(
+            label: IdeLanguageNames.forPath(path),
+            tooltip: l10n.languageModeChange,
+            onPressed: () => unawaited(changeLanguageMode(context, path)),
+          ),
+        if (_isMarkdown && _markdown != null)
+          _TextButton(
+            label: _source
+                ? l10n.sidePanelPreview
+                : _loaded is _Diff
+                ? l10n.sidePanelChanges
+                : l10n.sidePanelSource,
+            onPressed: () => setState(() {
+              _source = !_source;
+              if (!_source && _tailing) {
+                _stopTailWatch();
+                _tailing = false;
+                _tailPaused = false;
+              }
+            }),
+          ),
+        if ((widget.agentEdit, _agent) case (final edit?, _?)
+            when !_isMarkdown || _source)
+          IdeAgentEditActions(edit: edit, hunks: _hunks),
+        if (_canTail && (_tailing || _isLog))
+          IdeTailActionButton(
+            tailing: _tailing,
+            dirty: _edit?.dirty ?? false,
+            onPressed: _toggleTail,
+          ),
+        // Its lines, the editor's or only shown, wrapped or not: the
+        // editors' one setting.
+        if (_loaded is _Text && !_image && (_markdown == null || _source))
+          IdeActionButton(
+            icon: Codicons.wordWrap,
+            tooltip: l10n.menuWordWrap,
+            checked: EditorWordWrap.on.value,
+            onPressed: EditorWordWrap.toggle,
+          ),
+        ...widget.actions,
+      ],
     );
   }
 
