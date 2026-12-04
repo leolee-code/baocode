@@ -2125,6 +2125,9 @@ class _EditorSurfaceState extends State<EditorSurface>
   }
 
   void _onPanZoomEnd(PointerPanZoomEndEvent event) {
+    // A gesture's end can come after the editor went (its row rebuilt or
+    // scrolled away under the fingers): nothing left to fling.
+    if (!mounted) return;
     final layout = _layout;
     if (layout == null) return;
     _fling?.end(
@@ -2516,7 +2519,10 @@ class _EditorSurfaceState extends State<EditorSurface>
     ];
   }
 
-  EditorGutterGlyphs _ensureGlyphs(TextScaler scaler, double? devicePixelRatio) {
+  EditorGutterGlyphs _ensureGlyphs(
+    TextScaler scaler,
+    double? devicePixelRatio,
+  ) {
     final theme = widget.theme;
     final key = (
       widget.style,
@@ -2768,7 +2774,10 @@ class _EditorSurfaceState extends State<EditorSurface>
           _scrollLeft = math.min(_scrollLeft, maxLeft);
         }
         final paintScrollTop = _paintScrollTop(_scrollTop);
-        layout.setScrollOffset(horizontal: _scrollLeft, vertical: paintScrollTop);
+        layout.setScrollOffset(
+          horizontal: _scrollLeft,
+          vertical: paintScrollTop,
+        );
 
         final primary = value.selection;
         final pairs =
