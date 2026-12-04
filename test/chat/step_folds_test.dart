@@ -528,18 +528,29 @@ void main() {
       expect(folds.turnEndingAt(3), isNull);
     });
 
-    test('a kernel switch before the next turn leaves the prior turn intact', () {
-      const switched = KernelSwitchItem(
-        fromKernel: 'claude-code',
-        toKernel: 'future-acp',
-      );
-      final items = [_prompt(), _read, _grep, _answer, switched, _prompt(), _answer];
-      final folds = _fold(items);
-      expect(folds.turnEndingAt(3), 0);
-      expect(folds.turnEndingAt(4), isNull);
-      expect(folds.workAt(1)?.end, 3);
-      expect(folds.workAt(4), isNull);
-    });
+    test(
+      'a kernel switch before the next turn leaves the prior turn intact',
+      () {
+        const switched = KernelSwitchItem(
+          fromKernel: 'claude-code',
+          toKernel: 'future-acp',
+        );
+        final items = [
+          _prompt(),
+          _read,
+          _grep,
+          _answer,
+          switched,
+          _prompt(),
+          _answer,
+        ];
+        final folds = _fold(items);
+        expect(folds.turnEndingAt(3), 0);
+        expect(folds.turnEndingAt(4), isNull);
+        expect(folds.workAt(1)?.end, 3);
+        expect(folds.workAt(4), isNull);
+      },
+    );
 
     test('a compaction divider has no turn footer and leaves prior turns intact', () {
       const compacted = NoticeItem(

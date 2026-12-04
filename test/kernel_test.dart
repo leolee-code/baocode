@@ -1841,7 +1841,6 @@ void main() {
             .item,
         isTrue,
       );
-
     });
 
     test("a Windows path's file shows by its name", () {

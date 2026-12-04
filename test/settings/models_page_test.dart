@@ -1913,9 +1913,7 @@ void main() {
       expect(find.text('Connection'), findsOneWidget);
     }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 
-    testWidgets('user order overrides magpie placement', (
-      tester,
-    ) async {
+    testWidgets('user order overrides magpie placement', (tester) async {
       await providers.save(Magpie.provider('magpie'));
       await providers.save(
         const ModelProvider(
